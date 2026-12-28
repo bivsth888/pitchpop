@@ -1,0 +1,90 @@
+import {readFileSync} from 'node:fs'
+import {runInNewContext} from 'node:vm'
+import assert from 'node:assert/strict'
+const script=readFileSync(new URL('../docs/pitchpop-v15.js',import.meta.url),'utf8')
+const effects=script.slice(script.indexOf('let effectsOn'),script.indexOf('game.innerHTML='))
+const machine=script.slice(script.indexOf('function machine('),script.indexOf('let angle=0'))
+const storage=new Map()
+function session(){
+ const handlers={},notes=[]
+ const parameter={setValueAtTime(){},exponentialRampToValueAtTime(){},linearRampToValueAtTime(){}}
+ class AudioContext {
+  currentTime=0
+  state='running'
+  createOscillator(){return {frequency:parameter,connect:amp=>amp,disconnect(){this.off=true},start(t){this.time=t;notes.push(this)},stop(){}}}
+  createGain(){return {gain:parameter,connect(){}}}
+ }
+ const ctx={window:{AudioContext},localStorage:{getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v)},toast(){},document:{documentElement:{dataset:{}},addEventListener:(k,f)=>handlers[k]=f,querySelectorAll:()=>[]}}
+ runInNewContext(effects+machine,ctx)
+ return {notes,ctx,click:(speaker=false)=>handlers.click({target:{closest:()=>({classList:{contains:()=>speaker}})}})}
+}
+const a=session()
+a.click()
+assert.equal(a.notes.length,2)
+a.ctx.wheelSpin(2000)
+assert(a.notes.every(n=>n.type==='square'))
+const ticks=a.notes.slice(2,-3).filter((_,i)=>i%6!==5)
+assert.equal(ticks.length,30)
+assert(ticks.at(-1).time-ticks.at(-2).time>ticks[1].time-ticks[0].time)
+assert.equal(a.notes.at(-3).time,2)
+a.click(true)
+assert(a.notes.every(n=>n.off))
+const b=session()
+b.click()
+b.ctx.wheelSpin(2000)
+assert.equal(b.notes.length,0)
+b.click(true)
+assert.equal(b.notes.length,2)
+for(let t=-90;t<=90;t++){
+ for(const phase of ['peek','result']){
+ const svg=b.ctx.machine(phase,t,phase==='result'?t:undefined,false)
+ assert.equal(svg.match(/A154 154/g).length,5)
+ assert.equal(svg.match(/>4<\/text>/g).length,1)
+ }
+}
+assert(!b.ctx.machine('covered',undefined,undefined,false).includes('A154 154'))
+console.log('Button, spin timing, immediate mute, stored preference, unmute and single target tests passed')
+for(const points of [0,2,3,4]){
+ const result={phase:'result',points}
+ assert.equal(b.ctx.newResult('guess',result),true)
+ assert.equal(b.ctx.newResult('result',result),false)
+ assert.equal(b.ctx.newResult(undefined,result),false)
+}
+const sounds=runInNewContext('Object.values(cues).map(x=>JSON.stringify(x))',b.ctx)
+assert.equal(new Set(sounds).size,sounds.length)
+let animated=0,children=[]
+const fake=()=>({style:{},append(el){children.push(el)},setAttribute(){},animate(){animated++},getBoundingClientRect(){return {left:10,top:10,width:100,height:60}}})
+Object.assign(b.ctx,{view:{querySelectorAll:()=>[fake(),fake()],querySelector:fake},innerWidth:375,setTimeout(){}})
+Object.assign(b.ctx.document,{createElement:fake,body:fake()})
+b.ctx.window.matchMedia=()=>({matches:false})
+for(const [points,count,label] of [[0,1,'MISS · 0'],[2,12,'NICE +2'],[3,20,'GREAT +3'],[4,40,'★ PERFECT +4 ★']]){
+ animated=0;children=[]
+ b.ctx.showScore(1,points)
+ assert.equal(animated,count)
+ assert.equal(children[1].textContent,label)
+}
+b.click(true)
+const before=b.notes.length
+b.ctx.window.matchMedia=()=>({matches:true})
+for(const points of [0,2,3,4])b.ctx.showScore(0,points)
+b.ctx.playCue('lock')
+assert.equal(animated,40)
+assert.equal(before,b.notes.length)
+console.log('All score animations, reduced motion and mute passed')
+storage.clear()
+for(let index=0;index<4;index++){
+ const {ctx}=session()
+ const select=(choice,i)=>ctx.chooseStyle({dataset:{choice,index:String(i)},parentElement:{children:[]}})
+ select('sound',index)
+ select('skin',3-index)
+ const saved=session()
+ assert.equal(saved.ctx.document.documentElement.dataset.skin,3-index)
+ saved.click()
+ assert.equal(saved.notes[0].type,['square','sine','triangle','sine'][index])
+ saved.ctx.wheelSpin(2000)
+ assert(saved.notes.every(n=>n.type===saved.notes[0].type))
+ saved.click(true)
+ assert(saved.notes.every(n=>n.off))
+ saved.click(true)
+}
+console.log('All four sound packs and independent theme persistence passed')

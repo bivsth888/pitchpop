@@ -1,0 +1,1 @@
+{"name":"pitchpop","type":"module","private":true,"scripts":{"test":"node tests/cards.mjs && node tests/spin.mjs && node tests/effects.mjs"}}
