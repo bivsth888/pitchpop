@@ -46,7 +46,14 @@ output{font-weight:900;font-size:38px}.actions{display:flex;flex-wrap:wrap;justi
 .pair{display:grid;grid-template-columns:1fr auto 1fr;border:2px solid;border-radius:16px;align-items:center;background:linear-gradient(102deg,#ffb3a2 49.7%,#a7e4ff 50%);box-shadow:0 4px;padding:14px 6px;gap:4px;font-size:clamp(15px,3vw,21px);margin:0 auto 16px}
 .pair span{background:#fffefa;border:2px solid;border-radius:50%;padding:4px}
 .instrument{display:block;width:min(100%,480px,64vh);margin:6px auto 12px;filter:drop-shadow(0 9px 5px #20254440);user-select:none}
-#touch{cursor:grab;touch-action:none}#touch:active{cursor:grabbing}
+/* The rectangular hit area is invisible. Put keyboard focus on the dial hub. */
+#touch{cursor:grab;touch-action:none;-webkit-tap-highlight-color:transparent}
+#touch:active{cursor:grabbing}
+#touch:focus{outline:none}
+.instrument:has(#touch:focus-visible) #pointer > circle:first-of-type{stroke:#ffd74a;stroke-width:5}
+@media(forced-colors:active){
+ .instrument:has(#touch:focus-visible) #pointer > circle:first-of-type{stroke:Highlight}
+}
 .covered .rotor{animation:spin 2s cubic-bezier(.12,.62,.19,1)}
 .peek .cover,.result .cover{animation:lift .65s ease-in-out both}
 .clue .cover{animation:lift .55s ease-in-out reverse both}
