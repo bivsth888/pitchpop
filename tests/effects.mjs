@@ -1,7 +1,7 @@
 import {readFileSync} from 'node:fs'
 import {runInNewContext} from 'node:vm'
 import assert from 'node:assert/strict'
-const script=readFileSync(new URL('../docs/pitchpop-v15.js',import.meta.url),'utf8')
+const script=readFileSync(new URL('../docs/pitchpop-v16.js',import.meta.url),'utf8')
 const effects=script.slice(script.indexOf('let effectsOn'),script.indexOf('game.innerHTML='))
 const machine=script.slice(script.indexOf('function machine('),script.indexOf('let angle=0'))
 const storage=new Map()
@@ -88,3 +88,32 @@ for(let index=0;index<4;index++){
  saved.click(true)
 }
 console.log('All four sound packs and independent theme persistence passed')
+const meter=script.slice(script.indexOf('let angle=0'),script.indexOf('function turn('))
+const needle={style:{}},slider={setAttribute(){}}
+const live={room:{round:1,phase:'guess',players:[{id:'sky',canAim:true}]},peers:{sky:{}},drag:false,window:{matchMedia:()=>({matches:false})},$:id=>id==='pointer'?needle:null}
+runInNewContext(meter,live)
+const wire={label:'dial',readyState:'open',bufferedAmount:0,send:data=>wire.onmessage({data})}
+live.peers.sky.dial=wire
+live.watchDial('sky',wire)
+const posted=[]
+const aim={...live,peers:{coral:{dial:wire}},drag:true,slide:null,clearTimeout,setTimeout,$:id=>id==='pointer'?{style:{}}:slider,act:async(op,p)=>posted.push([op,p.value])}
+runInNewContext(meter,aim)
+aim.setAngle(-53)
+aim.queueAim()
+assert.equal(needle.style.transform,'rotate(-53deg)')
+assert.deepEqual(posted,[['slide',-53]])
+wire.send('{"round":2,"value":12}')
+wire.send('{"round":1,"value":99}')
+assert.equal(needle.style.transform,'rotate(-53deg)')
+aim.setAngle(32)
+aim.commitAim()
+await new Promise(resolve=>setImmediate(resolve))
+assert.equal(needle.style.transform,'rotate(32deg)')
+assert.deepEqual(posted.at(-1),['slide',32])
+live.room.phase='result'
+wire.send('{"round":1,"value":45}')
+assert.equal(needle.style.transform,'rotate(32deg)')
+const observer=b.ctx.machine('guess',undefined,32,false)
+assert(!observer.includes('id="touch"')&&!observer.includes('A154 154'))
+assert(observer.includes('transform="rotate(32)"'))
+console.log('Live preview before release, final position, stale messages, read-only viewer and hidden target passed')

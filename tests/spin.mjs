@@ -63,7 +63,13 @@ for(round=1;round<=8;round++){
  await go(a,'share','clue',{clue:'ice'})
  const g=await go(b);assert.equal(g.target,undefined);assert.equal(g.clue,'ice')
  assert.equal((await go(a,'lock','guess',{value:0})).phase,'guess')
- for(const angle of [-90,90])assert.equal((await go(b,"slide","guess",{value:angle})).guess,angle)
+ for(const angle of [-90,-35,0,42,90]){
+  assert.equal((await go(b,'slide','guess',{value:angle})).guess,angle)
+  const viewer=await go(a)
+  assert.equal(viewer.guess,angle)
+  assert(!('target' in viewer||'points' in viewer))
+  assert.equal((await go(a,'slide','guess',{value:angle===0?5:0})).guess,angle)
+ }
  for(const angle of [-91,91])assert.equal((await go(b,"lock","guess",{value:angle})).phase,"guess")
  const result=await go(b,'lock','guess',{value:peek.target})
  assert.equal(result.points,4)

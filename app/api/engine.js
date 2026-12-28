@@ -117,11 +117,11 @@ export async function play(db,b){
  }
  if(write&&!(await db.prepare('UPDATE rooms SET data=?,rev=rev+1,updated=? WHERE code=? AND rev=?').bind(JSON.stringify(s),now,code,row.rev).run()).meta.changes)continue
  const phase=visiblePhase(),revealed=phase==='result',shared=revealed||phase==='guess'
- return {code,id:me.id,rev:row.rev+Number(write),mixed,players:s.players.map(({key:device,seen,pass,...p})=>({...p,local:device===key})),signals:s.signals.filter(m=>m.to===me.id&&now-m.time<25000),phase,round:s.round,score:s.score,
+ return {code,id:me.id,rev:row.rev+Number(write),mixed,players:s.players.map(({key:device,seen,pass,...p})=>({...p,local:device===key,...(phase==='guess'?{canAim:s.players.some(q=>q.key===device&&q.team===s.round%2)}:{})})),signals:s.signals.filter(m=>m.to===me.id&&now-m.time<25000),phase,round:s.round,score:s.score,
  ...(phase==='covered'?{remaining:Math.max(0,s.ready-now)}:{}),
  ...(!['waiting','lobby','handoff','shield','pass'].includes(phase)&&s.card!=null?{scale:decks[s.pack][s.card+s.side],pack:s.pack,side:s.side}:{}),
  ...(phase==='peek'||revealed?{target:upperTarget(s.target)}:{}),...(shared?{clue:s.clue}:{}),
- ...(revealed?{points:s.points}:{}),...(revealed||phase==='guess'&&guesser?{guess:s.guess}:{})}
+ ...(revealed?{points:s.points}:{}),...(shared?{guess:s.guess}:{})}
  }
  throw 'Room busy. Try again.'
 }

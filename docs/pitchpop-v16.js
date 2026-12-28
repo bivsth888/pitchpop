@@ -261,7 +261,7 @@ document.addEventListener('click',event=>{
 },true)
 
 document.documentElement.dataset.skin=skin
-game.innerHTML=`${settingsPanel()}<header><div class="logo"><span class="mark"><i></i><i></i><i></i></span>Pitchpop</div>${speaker()}${settingsButton()}<button aria-label="How to play" data-cue="help" onclick="$('rules').showModal()">${icon('help')} How to play</button></header><section id="view"></section><dialog id="rules"><h2>How to play</h2><p>1. Share the room code and split into two teams of up to five. Add people sharing your screen in the lobby. If both teams use the device, follow the turn-away prompts. Each device shares one mic.</p><p>2. Pick a deck and choose a side. Spin the wheel, lift the lid and remember the 4. There is one target. If it lands near an edge, the outer bands can fall below the line.</p><p>3. Close the lid. Give an example by voice or text. On a scale from Freezing to Scorching, “fresh coffee” could suggest the hot end. Both teams hear your mic.</p><p>4. The other team turns the needle and locks its guess. Score 4 in the center, 3 or 2 in the outer bands and 0 outside. Switch roles each round. Highest total after eight rounds wins.</p><button data-cue="dismiss" class="primary" onclick="$('rules').close()">Got it</button></dialog><dialog id="drawn" aria-label="Drawn card"></dialog><div id="toast" role="status"></div>`
+game.innerHTML=`${settingsPanel()}<header><div class="logo"><span class="mark"><i></i><i></i><i></i></span>Pitchpop</div>${speaker()}${settingsButton()}<button aria-label="How to play" data-cue="help" onclick="$('rules').showModal()">${icon('help')} How to play</button></header><section id="view"></section><dialog id="rules"><h2>How to play</h2><p>1. Share the room code and split into two teams of up to five. Add people sharing your screen in the lobby. If both teams use the device, follow the turn-away prompts. Each device shares one mic.</p><p>2. Pick a deck and choose a side. Spin the wheel, lift the lid and remember the 4. There is one target. If it lands near an edge, the outer bands can fall below the line.</p><p>3. Close the lid. Give an example by voice or text. On a scale from Freezing to Scorching, “fresh coffee” could suggest the hot end. Both teams hear your mic.</p><p>4. Both teams see the needle move live. Only the guessing team can move it and lock in. Score 4 in the center, 3 or 2 in the outer bands and 0 outside. Switch roles each round. Highest total after eight rounds wins.</p><button data-cue="dismiss" class="primary" onclick="$('rules').close()">Got it</button></dialog><dialog id="drawn" aria-label="Drawn card"></dialog><div id="toast" role="status"></div>`
 let room,key=sessionStorage.pitchKey||=crypto.randomUUID(),code=sessionStorage.pitchRoom||'',invite=location.hash.slice(1).toUpperCase(),timer,drag=false,slide
 const view=$('view'),teams=['Coral','Sky'],esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
 function toast(s){$('toast').textContent=s;clearTimeout(timer);timer=setTimeout(()=>$('toast').textContent='',4000)}
@@ -308,11 +308,13 @@ async function act(op,extra={}){
  code=sessionStorage.pitchRoom=r.code;room=r
  if(previous!==r.phase){
  clearBurst()
+ resetMeter()
  drag=false
  if(r.phase==='covered')wheelSpin(r.remaining)
  if(previous==='covered'&&r.phase!=='peek')silence()
  }
- const sig=JSON.stringify({...room,rev:0,signals:[],remaining:0})
+ const sig=JSON.stringify({...room,rev:0,signals:[],remaining:0,guess:r.phase==='guess'?null:r.guess})
+ if(r.phase==='guess'&&last===sig&&!drag&&!pendingAim&&!sendingAim&&Date.now()>=previewUntil&&angle!==r.guess)setAngle(r.guess,true)
  if(last!==sig&&!drag){
  if(r.phase!=='spin'&&r.phase!=='draw')closeCard()
  if(r.phase==='lobby'&&roomPrompt.dataset.action==='reset')roomPrompt.close()
@@ -363,7 +365,7 @@ function exitRoom(){
  clearBurst()
  silence()
  closeCard();roomPrompt.close();$('rules').close()
- epoch++;clearTimeout(slide);drag=false;last='';room=null;code=invite='';sessionStorage.removeItem('pitchRoom');if(location.hash)location.hash=''
+ epoch++;resetMeter();drag=false;last='';room=null;code=invite='';sessionStorage.removeItem('pitchRoom');if(location.hash)location.hash=''
  track?.stop();track=null;for(const id of Object.keys(peers))drop(id);home()
 }
 async function copyRoom(){try{await navigator.clipboard.writeText(location.origin+location.pathname+'#'+code);toast('Invite link copied!')}catch{toast('Share room code '+code)}}
@@ -475,18 +477,70 @@ function machine(phase,target,guess,move){
  </svg>`
 }
 let angle=0
-function setAngle(a){
+// Stream previews on the existing device connection. The server remains
+// authoritative and also supplies updates when direct connections fail.
+let pendingAim=null,sendingAim=false,lastPreview=0,previewUntil=0
+function resetMeter(){
+ clearTimeout(slide);slide=null;pendingAim=null;lastPreview=previewUntil=0
+}
+function watchDial(id,channel){
+ if(channel.label!=='dial')return
+ channel.onmessage=event=>{
+  if(room?.phase!=='guess'||drag||pendingAim||sendingAim||peers[id]?.dial!==channel)return
+  const player=room.players.find(p=>p.id===id&&!p.guest)
+  if(!player?.canAim)return
+  let data
+  try{data=JSON.parse(event.data)}catch{return}
+  if(data?.round!==room.round||!Number.isInteger(data.value)||Math.abs(data.value)>90)return
+  previewUntil=Date.now()+550
+  setAngle(data.value,true)
+ }
+}
+function queueAim(final=false){
+ if(room?.phase!=='guess'||!$('touch'))return
+ const now=Date.now()
+ if(final||now-lastPreview>=32){
+  lastPreview=now
+  const msg=JSON.stringify({round:room.round,value:angle})
+  for(const {dial} of Object.values(peers)){
+   if(dial?.readyState==='open'&&dial.bufferedAmount<1024){
+    try{dial.send(msg)}catch{}
+   }
+  }
+ }
+ pendingAim={value:angle,final}
+ if(final){clearTimeout(slide);slide=null}
+ if(!slide&&!sendingAim)flushAim()
+}
+async function flushAim(){
+ slide=null
+ if(!pendingAim||room?.phase!=='guess')return
+ const {value}=pendingAim
+ pendingAim=null
+ sendingAim=true
+ await act('slide',{value})
+ sendingAim=false
+ if(pendingAim?.final)return flushAim()
+ if(room?.phase==='guess'&&drag)slide=setTimeout(flushAim,140)
+}
+function setAngle(a,remote=false){
  angle=Math.max(-90,Math.min(90,Math.round(a)))
- $('pointer').setAttribute('transform','rotate('+angle+')')
- $('touch').setAttribute('aria-valuenow',angle)
+ const needle=$('pointer')
+ if(!needle)return
+ needle.style.transition=remote&&!window.matchMedia('(prefers-reduced-motion: reduce)').matches?'transform 110ms linear':'none'
+ needle.style.transform='rotate('+angle+'deg)'
+ $('touch')?.setAttribute('aria-valuenow',angle)
 }
 function aim(e){
  const el=e.currentTarget
  el.setPointerCapture(e.pointerId);drag=true
  const p=new DOMPoint(e.clientX,e.clientY).matrixTransform(el.getScreenCTM().inverse())
- if(Math.hypot(p.x-220,201-p.y)>10)setAngle(Math.atan2(p.x-220,Math.max(0,201-p.y))*180/Math.PI)
+ if(Math.hypot(p.x-220,201-p.y)>10){
+  setAngle(Math.atan2(p.x-220,Math.max(0,201-p.y))*180/Math.PI)
+  queueAim()
+ }
 }
-function commitAim(){drag=false;if(room?.phase==='guess')act('slide',{value:angle})}
+function commitAim(){drag=false;queueAim(true)}
 function keyAim(e){
  if(e.key.startsWith('Arrow')){e.preventDefault();setAngle(angle+(['ArrowLeft','ArrowDown'].includes(e.key)?-1:1));commitAim()}
 }
@@ -504,7 +558,7 @@ function turn(phase,active,host,btn){
  if(phase==='covered'&&room.mixed)controls='<p class="privacy"><b>'+localNames(round%2)+'</b>, keep facing away while the lid is open.</p>'+controls
  if(phase==='peek')controls='<p>Remember where the 4 landed.</p>'+btn('Close lid','close')
  if(phase==='clue')controls=`<label for="hint">Give an example that fits the hidden 4</label><input id="hint" maxlength="90" placeholder="Type a clue or say it on mic" value="${esc($('hint')?.value||'')}"><button data-cue="share" class="primary" onclick="act('share',{clue:$('hint').value})">Let them guess →</button>`
- if(phase==='guess')controls=playing?`<p>Drag the needle toward your team’s guess.</p><button data-cue="lock" class="primary" onclick="act('lock',{value:angle})">Lock guess</button>`:'<p>The other team is aiming the dial…</p>'
+ if(phase==='guess')controls=playing?`<p>Drag the needle toward your team’s guess.</p><button data-cue="lock" class="primary" onclick="act('lock',{value:angle})">Lock guess</button>`:'<p>Live dial · Watch the other team aim.</p>'
  if(phase==='result'){
  const winner=score[0]===score[1]?'It’s a tie!':teams[Number(score[1]>score[0])]+' wins!'
  controls=`<h2>${teams[round%2]} +${points}</h2>`+(round===8?'<h2>'+winner+'</h2>'+(host?btn('Back to lobby','reset'):'Waiting for the host'):btn('Next round','next'))
@@ -531,7 +585,12 @@ function peer(id){
  if(track)sender.replaceTrack(track)
  pc.ontrack=e=>{audio.srcObject=new MediaStream([e.track]);audio.play().catch(()=>toast('Tap anywhere to hear voice chat.'))}
  pc.onconnectionstatechange=()=>{if(pc.connectionState==='failed'&&peers[id]?.pc===pc){toast('Voice connection failed for a player.');drop(id)}}
- return peers[id]={pc,audio,sender}
+ const link=peers[id]={pc,audio,sender}
+ if(pc.createDataChannel){
+  if(room.id<id)watchDial(id,link.dial=pc.createDataChannel('dial',{ordered:true,maxRetransmits:0}))
+  else pc.ondatachannel=e=>watchDial(id,link.dial=e.channel)
+ }
+ return link
 }
 document.addEventListener('click',()=>Object.values(peers).forEach(({audio})=>{if(audio.srcObject&&audio.paused)audio.play().catch(()=>{})}))
 async function sendSDP(id,p){
@@ -556,4 +615,9 @@ function connect(r){
 if(invite&&invite!==code)code=''
 home(!!invite)
 if(code)act('resume')
-setInterval(()=>{if(room)act('sync')},1200)
+async function pollRoom(){
+ if(room)await act('sync')
+ const fallback=room?.phase==='guess'&&room.players.some(p=>!p.local&&!p.guest&&peers[p.id]?.dial?.readyState!=='open')
+ setTimeout(pollRoom,fallback?180:850)
+}
+pollRoom()
