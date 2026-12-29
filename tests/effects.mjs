@@ -1,7 +1,7 @@
 import {readFileSync} from 'node:fs'
 import {runInNewContext} from 'node:vm'
 import assert from 'node:assert/strict'
-const script=readFileSync(new URL('../docs/pitchpop-v16.js',import.meta.url),'utf8')
+const script=readFileSync(new URL('../docs/pitchpop-v17.js',import.meta.url),'utf8')
 const effects=script.slice(script.indexOf('let effectsOn'),script.indexOf('game.innerHTML='))
 const machine=script.slice(script.indexOf('function machine('),script.indexOf('let angle=0'))
 const storage=new Map()
@@ -117,3 +117,14 @@ const observer=b.ctx.machine('guess',undefined,32,false)
 assert(!observer.includes('id="touch"')&&!observer.includes('A154 154'))
 assert(observer.includes('transform="rotate(32)"'))
 console.log('Live preview before release, final position, stale messages, read-only viewer and hidden target passed')
+const waitingUI=script.slice(script.indexOf('function cardPrompt('),script.indexOf('let track,peers'))
+const waiting={room:{},packs:['Everyday','Wild ideas'],esc:s=>s}
+runInNewContext(waitingUI,waiting)
+assert.match(waiting.turn('waiting'),/Choosing a card/)
+for(const side of [0,1]){
+ waiting.room={pack:1,side,scale:'Night owl|Early bird'}
+ const html=waiting.turn('waiting')
+ assert(html.includes('Night owl')&&html.includes('Early bird')&&html.includes(side?'Side B':'Side A'))
+ assert(!/<svg|<button|id="pointer"|id="touch"/.test(html))
+}
+console.log('Waiting team sees the current card without wheel or controls')

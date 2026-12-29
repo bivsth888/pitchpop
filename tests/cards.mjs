@@ -19,7 +19,7 @@ for(const pack of [0,1]){
   const a=await go(0,'draw','draw',{pack})
   const b=await go(0,'flip','spin')
   assert.equal(a.side,1-b.side)
-  assert.equal((await go(1)).scale,undefined)
+  assert.equal((await go(1)).scale,b.scale)
   for(const face of [a.scale,b.scale]){
    assert(!last.includes(face))
    const ends=face.toLowerCase().split('|').sort()

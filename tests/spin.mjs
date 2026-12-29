@@ -39,27 +39,35 @@ for(let match=0;match<4;match++){
 await go(0,'start')
 for(round=1;round<=8;round++){
  const a=(round-1)%2,b=1-a
- async function hidden(){const h=await go(b);assert.equal(h.phase,'waiting');assert(!('scale'in h||'target'in h||'guess'in h))}
+ async function hidden(card){
+  for(const i of [b,b+2,b+4,b+6,b+8]){
+   const h=await go(i)
+   assert.equal(h.phase,'waiting')
+   for(const k of ['scale','pack','side'])assert.equal(h[k],card?.[k])
+   for(const k of ['target','remaining','guess','points','clue'])assert(!(k in h))
+  }
+ }
  await hidden()
  const pack=match%2
  await assert.rejects(go(a,'draw','draw'),/Refresh/)
  await assert.rejects(go(a,'draw','draw',{pack:55}),/Select/)
- const face=await go(a,'draw','draw',{pack});await hidden()
+ const face=await go(a,'draw','draw',{pack});await hidden(face)
  assert.equal(face.phase,'spin')
  assert.equal(face.pack,pack)
  assert.equal(face.scale.split('|').length,2)
  assert.equal((await go(a,'draw','draw',{pack})).scale,face.scale)
  assert.equal((await go(a+2)).scale,face.scale)
  const flip=await go(a,'flip','spin');assert.notEqual(face.scale,flip.scale)
+ await hidden(flip)
  cards.add(face.scale);cards.add(flip.scale)
- const covered=await spinAt(a,[-91,91,110,-110,179,-180,95,-94][round-1]);assert.equal(covered.target,undefined);await hidden()
+ const covered=await spinAt(a,[-91,91,110,-110,179,-180,95,-94][round-1]);assert.equal(covered.target,undefined);await hidden(flip)
  assert.equal((await go(a,'open','covered')).phase,'covered')
  now+=2050
- const peek=await go(a,'open','covered');await hidden()
+ const peek=await go(a,'open','covered');await hidden(flip)
  const expected=[89,-89,-70,70,-1,0,-85,86][round-1]
  assert.equal(peek.target,expected)
  assert.equal((await go(a,'respin','peek')).target,expected)
- const closed=await go(a,'close','peek');assert.equal(closed.target,undefined);await hidden()
+ const closed=await go(a,'close','peek');assert.equal(closed.target,undefined);await hidden(flip)
  await go(a,'share','clue',{clue:'ice'})
  const g=await go(b);assert.equal(g.target,undefined);assert.equal(g.clue,'ice')
  assert.equal((await go(a,'lock','guess',{value:0})).phase,'guess')
@@ -106,6 +114,7 @@ assert.equal((await go(1)).target,undefined)
 await go(0,'close','peek')
 const pass=await go(0,'share','clue',{clue:'Sample'})
 assert.equal(pass.phase,'pass')
+assert.equal(pass.scale,first.scale)
 assert.equal(pass.target,undefined)
 assert.equal(pass.guess,undefined)
 assert.equal((await go(1)).phase,'guess')
@@ -123,6 +132,7 @@ const next=await go(1,'open','covered')
 assert.equal(next.target,-60)
 const protectedView=await go(0)
 assert.equal(protectedView.phase,'shield')
+assert.equal(protectedView.scale,next.scale)
 assert.equal(protectedView.target,undefined)
 assert.equal((await go(0,'ready','shield')).target,next.target)
 assert.equal((await go(0,'resume')).phase,'handoff')

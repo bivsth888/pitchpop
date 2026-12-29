@@ -261,7 +261,7 @@ document.addEventListener('click',event=>{
 },true)
 
 document.documentElement.dataset.skin=skin
-game.innerHTML=`${settingsPanel()}<header><div class="logo"><span class="mark"><i></i><i></i><i></i></span>Pitchpop</div>${speaker()}${settingsButton()}<button aria-label="How to play" data-cue="help" onclick="$('rules').showModal()">${icon('help')} How to play</button></header><section id="view"></section><dialog id="rules"><h2>How to play</h2><p>1. Share the room code and split into two teams of up to five. Add people sharing your screen in the lobby. If both teams use the device, follow the turn-away prompts. Each device shares one mic.</p><p>2. Pick a deck and choose a side. Spin the wheel, lift the lid and remember the 4. There is one target. If it lands near an edge, the outer bands can fall below the line.</p><p>3. Close the lid. Give an example by voice or text. On a scale from Freezing to Scorching, “fresh coffee” could suggest the hot end. Both teams hear your mic.</p><p>4. Both teams see the needle move live. Only the guessing team can move it and lock in. Score 4 in the center, 3 or 2 in the outer bands and 0 outside. Switch roles each round. Highest total after eight rounds wins.</p><button data-cue="dismiss" class="primary" onclick="$('rules').close()">Got it</button></dialog><dialog id="drawn" aria-label="Drawn card"></dialog><div id="toast" role="status"></div>`
+game.innerHTML=`${settingsPanel()}<header><div class="logo"><span class="mark"><i></i><i></i><i></i></span>Pitchpop</div>${speaker()}${settingsButton()}<button aria-label="How to play" data-cue="help" onclick="$('rules').showModal()">${icon('help')} How to play</button></header><section id="view"></section><dialog id="rules"><h2>How to play</h2><p>1. Share the room code and split into two teams of up to five. Add people sharing your screen in the lobby. If both teams use the device, follow the turn-away prompts. Each device shares one mic.</p><p>2. Pick a deck and choose a side. Both teams see the card as soon as it’s drawn. Only the clue team sees the target during setup. Spin the wheel, lift the lid and remember the 4. There is one target. If it lands near an edge, the outer bands can fall below the line.</p><p>3. Close the lid. Give an example by voice or text. On a scale from Freezing to Scorching, “fresh coffee” could suggest the hot end. Both teams hear your mic.</p><p>4. Both teams see the needle move live. Only the guessing team can move it and lock in. Score 4 in the center, 3 or 2 in the outer bands and 0 outside. Switch roles each round. Highest total after eight rounds wins.</p><button data-cue="dismiss" class="primary" onclick="$('rules').close()">Got it</button></dialog><dialog id="drawn" aria-label="Drawn card"></dialog><div id="toast" role="status"></div>`
 let room,key=sessionStorage.pitchKey||=crypto.randomUUID(),code=sessionStorage.pitchRoom||'',invite=location.hash.slice(1).toUpperCase(),timer,drag=false,slide
 const view=$('view'),teams=['Coral','Sky'],esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
 function toast(s){$('toast').textContent=s;clearTimeout(timer);timer=setTimeout(()=>$('toast').textContent='',4000)}
@@ -404,7 +404,7 @@ function render(){
  let board=''
  const typing=document.activeElement?.id==='seatName'
  if(phase==='lobby')board=seatLobby(ready,host,btn)
- else if(['handoff','shield','pass'].includes(phase))board=handoff(phase,btn)
+ else if(['handoff','shield','pass'].includes(phase))board=cardPrompt(room)+handoff(phase,btn)
  else board=turn(phase,active,host,btn)
  const editing=document.activeElement===$('hint')&&!!$('hint')
  const cursor=$('hint')?.selectionStart
@@ -544,9 +544,16 @@ function commitAim(){drag=false;queueAim(true)}
 function keyAim(e){
  if(e.key.startsWith('Arrow')){e.preventDefault();setAngle(angle+(['ArrowLeft','ArrowDown'].includes(e.key)?-1:1));commitAim()}
 }
+function cardPrompt({scale,pack,side}){
+ if(!scale)return ''
+ const [left,right]=scale.split('|')
+ return `<div class="prompt"><div class="pack">${packs[pack]} · Side ${side?'B':'A'}</div><div class="pair"><b>${esc(left)}</b><span>↔</span><b>${esc(right)}</b></div></div>`
+}
 function turn(phase,active,host,btn){
  const {pack,side,scale,target,guess,clue,points,round,score}=room
- if(phase==='waiting')return '<div class="deck">?</div><h2>Preparing a clue</h2><p>The other team’s card and wheel are hidden.</p>'
+ if(phase==='waiting')return scale
+  ? `<div aria-live="polite">${cardPrompt(room)}</div><p>Listen for the clue. The dial will appear when it’s time to guess.</p>`
+  : '<div class="deck">?</div><h2>Choosing a card</h2><p>The card will appear here when it’s drawn.</p>'
  if(phase==='draw')return `<h2>Pick a deck</h2><div class="stacks">${packs.map((p,i)=>`<button data-cue="${i?'wild':'draw'}" type="button" onclick="drawCard(${i})"><span>${i?'✦':'☀'}</span>${p}<small>Draw card</small></button>`).join('')}</div><p>300 double-sided cards per deck</p>`
  const playing=phase==='guess'&&(room.mixed||!active)
  angle=guess??0
