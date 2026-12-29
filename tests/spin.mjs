@@ -8,6 +8,7 @@ let code,now=Date.now(),round=1
 Date.now=()=>now
 const keys=Array.from({length:11},()=>crypto.randomUUID()),go=(i,op='sync',phase,x={})=>play(db,{op,key:keys[i],code,name:'p'+i,phase,round,...x})
 code=(await go(0,'create')).code
+ assert.match(code,/^[A-HJ-NP-Z2-9]{4}$/)
 for(let i=1;i<10;i++)await go(i,'join')
 await assert.rejects(go(10,'join'))
 await assert.rejects(go(0,'switch'))
@@ -37,6 +38,7 @@ async function spinAt(player,angle){
 async function setup(n){
  round=1
  code=(await go(0,'create')).code
+ assert.match(code,/^[A-HJ-NP-Z2-9]{4}$/)
  for(let i=1;i<n;i++)await go(i,'join')
 }
 for(let n=2;n<=10;n++){
@@ -72,13 +74,14 @@ for(let n=2;n<=10;n++){
    const h=await go(i,'open','covered')
    assert.equal(h.phase,'waiting')
    assert.equal(h.scale,flip.scale)
-   for(const k of ['target','guess','remaining','points','clue'])assert(!(k in h))
+   for(const k of ['target','guess','remaining','points','clue','marker'])assert(!(k in h))
   }
-  await go(giver,'close','peek')
+  assert.equal((await go(giver,'close','peek')).marker,peek.target)
   await go(giver,'share','clue',{clue:'Ocean'})
   for(const i of ids){
    const h=await go(i)
    assert.equal(h.clue,'Ocean')
+   assert.equal(h.marker,i===giver?peek.target:undefined)
    assert.equal(h.canAim,i!==giver&&active.includes(i))
    assert.equal(h.target,undefined)
    if(!h.canAim)assert.equal((await go(i,'lock','guess',{value:10})).phase,'guess')
@@ -100,6 +103,7 @@ for(let n=2;n<=10;n++){
     const h=await go(i)
     assert.equal(h.canPredict,i%2!==t)
     assert.equal(h.guess,value)
+    assert.equal(h.marker,i===giver?peek.target:undefined)
     for(const k of ['points','target','bonus','prediction'])assert(!(k in h))
    }
    assert.equal((await go(aim,'slide','guess',{value:0})).guess,value)
@@ -113,6 +117,7 @@ for(let n=2;n<=10;n++){
   }
   scores[t]+=points;scores[1-t]+=bonus
   assert.equal(result.phase,'result')
+  assert.equal(result.marker,undefined)
   assert.equal(result.points,points)
   assert.equal(result.bonus,bonus)
   assert.deepEqual(result.score,scores)
@@ -144,11 +149,13 @@ assert.equal(shield.phase,'handoff')
 assert.equal(shield.target,undefined)
 assert.equal((await go(0,'ready','handoff')).phase,'shield')
 assert.equal((await go(0,'ready','shield')).target,90)
-await go(0,'close','peek')
+assert.equal((await go(0,'close','peek')).marker,undefined)
 const pass=await go(0,'share','clue',{clue:'Ice'})
 assert.equal(pass.phase,'pass')
+assert.equal(pass.marker,undefined)
 assert(!pass.canAim)
 assert.equal((await go(0,'ready','pass')).canAim,true)
+assert.equal((await go(0)).marker,undefined)
 await go(0,'lock','guess',{value:80})
 assert.deepEqual((await go(1,'predict','predict',{direction:'right'})).score,[3,1])
 await go(0,'next','result')
@@ -168,9 +175,24 @@ await go(0,'draw','draw',{pack:1})
 await spinAt(0,10)
 now+=2100
 await go(0,'open','covered')
-await go(0,'close','peek')
+assert.equal((await go(0,'close','peek')).marker,undefined)
 assert.equal((await go(0,'share','clue',{clue:''})).phase,'pass')
 await go(0,'ready','pass')
 assert.deepEqual((await go(0,'lock','guess',{value:10})).score,[4,0])
 assert.equal((await go(0,'next','result')).giver,'Jo')
 console.log('Single-device co-op and spoken clue passed')
+const oldCode=code
+const originalRandom=crypto.getRandomValues
+const indices=Array.from(code,c=>'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'.indexOf(c))
+let draws=0
+try{
+ crypto.getRandomValues=buf=>{buf.set(indices);if(draws++)buf[0]=(buf[0]+draws)%32;return buf}
+ const created=await go(0,'create')
+ assert.notEqual(created.code,oldCode)
+ assert(draws>=2)
+}finally{crypto.getRandomValues=originalRandom}
+assert.equal((await go(0)).round,2)
+d.prepare('UPDATE rooms SET code=? WHERE code=?').run('ABC234',oldCode)
+code='abc234'
+assert.equal((await go(0)).code,'ABC234')
+console.log('Private marker, four-character codes, collision retries and existing links passed')

@@ -1,5 +1,8 @@
 import {decks} from "./cards.js"
-const pick=a=>a[Math.floor(Math.random()*a.length)]
+const alphabet='ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
+function roomCode(){
+ return Array.from(crypto.getRandomValues(new Uint8Array(4)),v=>alphabet[v%alphabet.length]).join('')
+}
 function roles(s,key){
  const coop=s.mode==='coop'
  const team=coop?0:(s.round-1)%2
@@ -40,11 +43,17 @@ export function award(delta){return delta<=5?4:delta<=15?3:delta<=25?2:0}
 export async function play(db,b){
  const {op,key}=b
  if(!/^[a-f0-9-]{36}$/.test(key))throw 'Invalid player'
- let code=b.code,now=Date.now()
+ let code=String(b.code||'').trim().toUpperCase(),now=Date.now()
  if(op==='create'){
- code=Array.from({length:6},()=>pick('ABCDEFGHJKLMNPQRSTUVWXYZ23456789')).join('')
- await db.batch([db.prepare('DELETE FROM rooms WHERE updated<?').bind(now-86400000),db.prepare('INSERT INTO rooms VALUES(?,?,0,?)').bind(code,JSON.stringify({players:[],phase:'lobby',signals:[],score:[0,0],round:1,used:[]}),now)])
- }
+  await db.prepare('DELETE FROM rooms WHERE updated<?').bind(now-86400000).run()
+  const data=JSON.stringify({players:[],phase:'lobby',signals:[],score:[0,0],round:1,used:[]})
+  for(let attempt=0;attempt<12;attempt++){
+   code=roomCode()
+   const insert=await db.prepare('INSERT OR IGNORE INTO rooms VALUES(?,?,0,?)').bind(code,data,now).run()
+   if(insert.meta.changes)break
+   if(attempt===11)throw 'Could not reserve a room code. Try again.'
+  }
+ }else if(!/^[A-Z2-9]{4}(?:[A-Z2-9]{2})?$/.test(code))throw 'Room not found. Check the code.'
  for(let retry=0;retry<10;retry++){
  const row=await db.prepare('SELECT * FROM rooms WHERE code=?').bind(code).first()
  if(!row||row.updated<now-86400000)throw 'Room not found. Check the code.'
@@ -167,6 +176,8 @@ export async function play(db,b){
  signals:s.signals.filter(m=>m.to===me.id&&now-m.time<25000),phase,round:s.round,score:s.score,
  ...(phase==='covered'?{remaining:Math.max(0,s.ready-now)}:{}),
  ...(phase!=='lobby'&&s.card!=null?{scale:decks[s.pack][s.card+s.side],pack:s.pack,side:s.side}:{}),
+ // A shared screen can change hands at any point after the lid closes.
+ ...(r.setter&&!r.shared&&['clue','guess','predict'].includes(phase)?{marker:upperTarget(s.target)}:{}),
  ...(phase==='peek'||revealed?{target:upperTarget(s.target)}:{}),...(shared?{clue:s.clue}:{}),
  ...(revealed?{points:s.points,bonus:s.bonus,prediction:s.prediction}:{}),...(shared?{guess:s.guess}:{})}
  }

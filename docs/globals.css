@@ -367,3 +367,13 @@ header button.prefs,.room>.line button.prefs,#customize .speaker{border-radius:5
  .turnControls .predictions button{font-size:12px;min-height:36px;padding:3px}
 }
 .lobby[data-mode="coop"] :is(.teamPick,#seatTeam){display:none}
+#roomNotice:not(:empty){
+ position:fixed;top:max(12px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);z-index:95;
+ width:max-content;max-width:90vw;padding:11px 17px;pointer-events:none;
+ border-radius:16px;border:2px solid #211c34;box-shadow:3px 4px #211c34;background:#ffdf77;
+ font-size:clamp(14px,3vw,17px);font-weight:800;color:#211c34;text-align:center;overflow-wrap:anywhere
+}
+@media(prefers-reduced-motion:no-preference){
+ #roomNotice:not(:empty){animation:roomNoticeIn .22s ease-out}
+ @keyframes roomNoticeIn{from{opacity:0;transform:translate(-50%,-12px)}}
+}

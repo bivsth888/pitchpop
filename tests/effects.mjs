@@ -1,7 +1,7 @@
 import {readFileSync} from 'node:fs'
 import {runInNewContext} from 'node:vm'
 import assert from 'node:assert/strict'
-const script=readFileSync(new URL('../docs/pitchpop-v18.js',import.meta.url),'utf8')
+const script=readFileSync(new URL('../docs/pitchpop-v19.js',import.meta.url),'utf8')
 const effects=script.slice(script.indexOf('let effectsOn'),script.indexOf('game.innerHTML='))
 const machine=script.slice(script.indexOf('function machine('),script.indexOf('let angle=0'))
 const storage=new Map()
@@ -149,3 +149,24 @@ Object.assign(ui,{mode:'coop',round:8,score:[21,0]})
 assert.match(waiting.turn('result',true,label=>label),/Together · 21 \/ 32/)
 assert(!waiting.scoreboard().includes('Sky'))
 console.log('Role-specific controls, bonus result and shared score passed')
+for(const marker of [-90,0,90]){
+ for(const phase of ['clue','guess','predict']){
+  const svg=b.ctx.machine(phase,undefined,20,false,marker)
+  assert(svg.includes('class="privateTarget"')&&!svg.includes('A154 154'))
+  assert(!b.ctx.machine(phase,undefined,20,false).includes('privateTarget'))
+ }
+ assert(!b.ctx.machine('guess',undefined,20,true,marker).includes('privateTarget'))
+ assert(!b.ctx.machine('result',marker,20,false,marker).includes('privateTarget'))
+}
+const events=runInNewContext(script.slice(script.indexOf('function roomEvents('),script.indexOf('let noticeTimer'))+';roomEvents')
+const lobby={code:'AB23',phase:'lobby',players:[{name:'Sam'}]}
+const joined={...lobby,players:[...lobby.players,{name:'Kai',local:true},{name:'Jo'},{name:'Ali'}]}
+assert.equal(events(null,joined).length,0)
+assert.equal(events(lobby,joined).length,3)
+assert.equal(events(joined,{...joined,players:joined.players.map(p=>({...p,id:'new'}))}).length,0)
+const turn={...joined,phase:'draw',mode:'teams',round:1,giver:'Kai'}
+assert.match(events(joined,turn)[0],/Kai, it’s your turn/)
+assert.equal(events(turn,turn).length,0)
+assert.match(events(turn,{...turn,phase:'waiting',round:2,giver:'Sam'})[0],/Sam gives/)
+assert.equal(events(joined,{...turn,mode:'coop'}).length,0)
+console.log('Gold marker and room notices passed')
