@@ -158,7 +158,7 @@ function newResult(previous,r){
 function showScore(team,points){
  const score=view.querySelectorAll('.team')[team],wheel=view.querySelector('.dialSpace')
  if(!score||!wheel)return
- const color=team?'#9ae4ff':'#ffab99'
+ const color=team===2?'#96edc1':team?'#9ae4ff':'#ffab99'
  if(points===4){
  // A warm, slowly detuning bloom with a few scattered high sparkles.
  pulse(215,330,.78,0,.056,.024)
@@ -261,9 +261,9 @@ document.addEventListener('click',event=>{
 },true)
 
 document.documentElement.dataset.skin=skin
-game.innerHTML=`${settingsPanel()}<header><div class="logo"><span class="mark"><i></i><i></i><i></i></span>Pitchpop</div>${speaker()}${settingsButton()}<button aria-label="How to play" data-cue="help" onclick="$('rules').showModal()">${icon('help')} How to play</button></header><section id="view"></section><dialog id="rules"><h2>How to play</h2><p><b>2–3 players</b> · Play together for a shared score. Take turns giving clues. Everyone else guesses.</p><p><b>4–10 players</b> · Make two teams with at least two players each. Coral and Sky alternate turns. Each team rotates its clue giver.</p><p><b>Give a clue</b> · Everyone sees the card. Only the named player spins and peeks at the 4. On a shared screen, everyone else turns away. Close the lid and give an example by voice or text. On a solo device the clue giver keeps a private gold 4 until reveal.</p><p><b>Guess</b> · The clue giver stays quiet while their teammates discuss and lock the needle. Everyone sees it move live.</p><p><b>Predict</b> · In team mode the opponents choose left or right of the locked needle. A correct prediction earns 1 point unless the guess scored 4.</p><p><b>Reveal</b> · Score 4, 3, 2 or 0. The higher team total wins. In co-op, aim for the highest shared score.</p><button data-cue="dismiss" class="primary" onclick="$('rules').close()">Got it</button></dialog><dialog id="drawn" aria-label="Drawn card"></dialog><div id="roomNotice" role="status" aria-live="polite" aria-atomic="true"></div><div id="toast" role="status"></div>`
+game.innerHTML=`${settingsPanel()}<header><div class="logo"><span class="mark"><i></i><i></i><i></i></span>Pitchpop</div>${speaker()}${settingsButton()}<button aria-label="How to play" data-cue="help" onclick="$('rules').showModal()">${icon('help')} How to play</button></header><section id="view"></section><dialog id="rules"><h2>How to play</h2><p><b>2 players</b> · Take turns giving clues to your opponent. Only the guesser scores.</p><p><b>3 players</b> · In 2 vs 1, clues always cross teams. The pair take turns giving and guessing. In 1 vs 1 vs 1, each player gives a clue to each opponent once. The third player watches.</p><p><b>4–10 players</b> · Make two teams with at least two players each. Coral and Sky alternate turns. Each team rotates its clue giver.</p><p><b>Give a clue</b> · Everyone sees the card. Only the named player spins and peeks at the 4. On a shared screen, everyone else turns away. Close the lid and give an example by voice or text. On a solo device the clue giver keeps a private gold 4 until reveal.</p><p><b>Guess</b> · The clue giver stays quiet while the named guesser or guessing team locks the needle. Everyone sees it move live.</p><p><b>Predict</b> · With 4–10 players the opponents choose left or right of the locked needle. A correct prediction earns 1 point unless the guess scored 4.</p><p><b>Reveal</b> · Score 4, 3, 2 or 0. The highest score wins.</p><button data-cue="dismiss" class="primary" onclick="$('rules').close()">Got it</button></dialog><dialog id="drawn" aria-label="Drawn card"></dialog><div id="roomNotice" role="status" aria-live="polite" aria-atomic="true"></div><div id="toast" role="status"></div>`
 let room,key=sessionStorage.pitchKey||=crypto.randomUUID(),code=sessionStorage.pitchRoom||'',invite=location.hash.slice(1).toUpperCase(),timer,drag=false,slide
-const view=$('view'),teams=['Coral','Sky'],esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
+const view=$('view'),teams=['Coral','Sky','Mint'],esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
 function toast(s){$('toast').textContent=s;clearTimeout(timer);timer=setTimeout(()=>$('toast').textContent='',4000)}
 function roomEvents(before,after){
  const messages=[]
@@ -271,7 +271,7 @@ function roomEvents(before,after){
   const existing=new Set(before.players.map(p=>p.name))
   for(const person of after.players)if(!existing.has(person.name))messages.push(person.name+' joined the room.')
  }
- if(after.mode==='teams'&&after.giver&& !['lobby','result','guess','pass','predict'].includes(after.phase)&&
+ if(after.mode!=='coop'&&after.giver&& !['lobby','result','guess','pass','predict'].includes(after.phase)&&
     (before?.round!==after.round||before?.giver!==after.giver||before?.phase==='lobby')){
   const mine=after.players.some(p=>p.local&&p.name===after.giver)
   messages.push(mine?after.giver+', it’s your turn to give the clue!':after.giver+' gives the next clue.')
@@ -397,28 +397,32 @@ async function copyRoom(){try{await navigator.clipboard.writeText(location.origi
 function seatLobby(ready,host,btn){
  const local=room.players.filter(p=>p.local)
  const count=t=>room.players.filter(p=>p.team===t).length
- const initial=(room.mode==='teams'&&$('seatTeam')?.value)||String(count(0)<=count(1)?0:1)
- return `<h2>Players on this device</h2>
+ const initial=room.players.length===1?String(1-room.players[0].team):(room.mode==='teams'&&$('seatTeam')?.value)||String(count(0)<=count(1)?0:1)
+ const solo=room.mode==='solo',n=room.players.length
+ const format=n===3?(host?`<div class="formats" role="group" aria-label="Game format">
+ <button aria-pressed="${!solo}" onclick="act('format',{solo:false})">2 vs 1</button>
+ <button aria-pressed="${solo}" onclick="act('format',{solo:true})">1 vs 1 vs 1</button></div>`:'<h2>'+(solo?'1 vs 1 vs 1':'2 vs 1')+'</h2>'):''
+ return `${format}<h2>Players on this device</h2>
  <p>Sharing a screen? Add each person here. Remote players join with the room code.</p>
  <div class="seats">${local.map(p=>`<div class="seat">
  <strong>${esc(p.name)}</strong>
- <button data-cue="switch" class="teamPick t${p.team}" aria-label="Move ${esc(p.name)} to ${teams[1-p.team]}" onclick="act('switch',{seat:'${p.id}'})">${teams[p.team]} ⇄</button>
+ <button data-cue="switch" class="teamPick ${n<3?'fixedTeam':''} t${p.team}" aria-label="Move ${esc(p.name)} to ${teams[1-p.team]}" onclick="act('switch',{seat:'${p.id}'})">${teams[p.team]} ⇄</button>
  ${p.guest?`<button data-cue="removeSeat" aria-label="Remove ${esc(p.name)}" onclick="act('removeSeat',{seat:'${p.id}'})">×</button>`:''}</div>`).join('')}</div>
  ${room.players.length<10?`<form id="seatForm" onsubmit="event.preventDefault();act('addSeat',{name:$('seatName').value,team:Number($('seatTeam').value)})">
  <input required id="seatName" aria-label="New player nickname" placeholder="Nickname" maxlength="18" value="${esc($('seatName')?.value||'')}">
- <select id="seatTeam" aria-label="New player team">${teams.map((t,i)=>`<option value="${i}" ${count(i)>=5?'disabled':String(i)===initial||count(1-i)>=5?'selected':''}>${t}${count(i)>=5?' (full)':''}</option>`).join('')}</select>
+ <select  ${n===1?'disabled':''} id="seatTeam" aria-label="New player team">${teams.slice(0,2).map((t,i)=>`<option value="${i}" ${count(i)>=5?'disabled':String(i)===initial||count(1-i)>=5?'selected':''}>${t}${count(i)>=5?' (full)':''}</option>`).join('')}</select>
  <button data-cue="add">+ Add player</button></form>`:'<p>Room full</p>'}
- <p class="note">${room.mode==='coop'?'2–3 players · Co-op with one shared score. Teams apply from 4 players.':'Team play · Tap a team name to switch. Each team needs 2–5 players.'}</p>
- ${host&&ready?btn('Start game','start'):ready?'<p>Waiting for the host to start…</p>':room.players.length<2?'<p>Add a player or share your invite.</p>':'<p>Move players so each team has at least two.</p>'}`
+ <p class="note">${solo?'Six rounds · Give a clue to each opponent once. Only the guesser scores.':n===3?'Clues cross teams. The pair take turns. Tap your team to switch.':n<3?'1 vs 1 · Take turns guessing for your own team.':'Team play · Tap a team name to switch. Each team needs 2–5 players.'}</p>
+ ${host&&ready?btn('Start game','start'):ready?'<p>Waiting for the host to start…</p>':room.players.length<2?'<p>Add a player or share your invite.</p>':n===3?'<p>Move one player to the other team.</p>':'<p>Move players so each team has at least two.</p>'}`
 }
 function besideGiver(){
  return room.players.filter(p=>p.local&&p.name!==room.giver).map(p=>esc(p.name)).join(', ')
 }
 function guessNames(){
- return room.players.filter(p=>p.name!==room.giver&&(room.mode==='coop'||p.team===room.activeTeam)).map(p=>esc(p.name)).join(', ')
+ return room.players.filter(p=>p.name!==room.giver&&(room.aimName?p.name===room.aimName:room.mode==='coop'||p.team===room.activeTeam)).map(p=>esc(p.name)).join(', ')
 }
 function handoff(phase,btn){
- if(phase==='pass')return `<h2>Time to guess</h2><p>The lid is closed. Everyone can look again.</p><p>Pass the dial to <b>${room.players.filter(p=>p.local&&p.name!==room.giver&&(room.mode==='coop'||p.team===room.activeTeam)).map(p=>esc(p.name)).join(', ')}</b>.</p>${btn('Ready to guess','ready')}`
+ if(phase==='pass')return `<h2>Time to guess</h2><p>The lid is closed. Everyone can look again.</p><p>Pass the dial to <b>${room.players.filter(p=>p.local&&p.name!==room.giver&&(room.aimName?p.name===room.aimName:room.mode==='coop'||p.team===room.activeTeam)).map(p=>esc(p.name)).join(', ')}</b>.</p>${btn('Ready to guess','ready')}`
  return `<h2>Pass to ${esc(room.giver)}</h2>
  <p class="privacy"><b>${besideGiver()}</b>, please turn away until the lid is closed.</p>
  ${btn(phase==='shield'?'Everyone’s facing away · Show target':'Everyone’s facing away · Continue','ready')}`
@@ -426,20 +430,20 @@ function handoff(phase,btn){
 function roundTitle(){
  const {phase,round,rounds,giver,activeTeam,mode}=room
  const side=mode==='coop'?'':teams[activeTeam]+' · '
- const text=phase==='result'?'Reveal':phase==='predict'?teams[1-activeTeam]+' predicts':
+ const text=room.aimName&&phase!=='result'?esc(giver)+' gives · '+esc(room.aimName)+' guesses':phase==='result'?'Reveal':phase==='predict'?teams[1-activeTeam]+' predicts':
  ['pass','guess'].includes(phase)?side+'Guessing':side+esc(giver)+' gives the clue'
  return 'Round '+round+'/'+rounds+' · '+text
 }
 function scoreboard(){
  const {phase,mode,score,players}=room
  const lobby=phase==='lobby',coop=mode==='coop'
- return (coop?['Together']:teams).map((t,i)=>{
+ return (coop?['Together']:teams.slice(0,mode==='solo'?3:2)).map((t,i)=>{
  const list=players.filter(p=>coop||p.team===i)
- return `<div class="panel team"><h3>${t} · ${lobby?(coop?list.length+(list.length===1?' player':' players'):list.length+'/5'):score[i]+' pts'}</h3><div class="names">${list.map(p=>'<p>'+esc(p.name)+(p.local?' (here)':'')+(p===players[0]?' ★':'')+(p.mic?' 🎙':'')+(!lobby&&p.name===room.giver?' · Clue':'')+'</p>').join('')||'Open seats'}</div></div>`
+ return `<div class="panel team"><h3>${t} · ${lobby?(coop||mode==='solo'?list.length+(list.length===1?' player':' players'):list.length+'/5'):score[i]+' pts'}</h3><div class="names">${list.map(p=>'<p>'+esc(p.name)+(p.local?' (here)':'')+(p===players[0]?' ★':'')+(p.mic?' 🎙':'')+(!lobby&&p.name===room.giver?' · Clue':'')+'</p>').join('')||'Open seats'}</div></div>`
  }).join('')
 }
 function render(){
- const {players,id,phase}=room,host=players[0].id===id,ready=players.length>=2&&(room.mode==='coop'||[0,1].every(t=>players.filter(p=>p.team===t).length>=2))
+ const {players,id,phase}=room,host=players[0].id===id,ready=players.length>=2&&(room.mode==='solo'||[0,1].every(t=>players.filter(p=>p.team===t).length>=(players.length<4?1:2)))
  const btn=(label,op)=>`<button data-cue="${op}" class="primary" onclick="act('${op}')">${label} ${icon('arrow')}</button>`
  let board=''
  const typing=document.activeElement?.id==='seatName'
@@ -620,8 +624,8 @@ function turn(phase,host,btn){
  }
  if(phase==='result'){
  const coop=room.mode==='coop',team=room.activeTeam
- const winner=coop?'Together · '+score[0]+' / '+room.rounds*4:score[0]===score[1]?'It’s a tie!':teams[Number(score[1]>score[0])]+' wins!'
- const bonus=coop?'':`<p>${teams[1-team]} chose ${room.prediction} · ${points===4?'Perfect hit, no bonus':room.bonus?'+1 bonus':'No bonus'}</p>`
+ const winner=coop?'Together · '+score[0]+' / '+room.rounds*4:score.filter(v=>v===Math.max(...score)).length>1?'It’s a tie!':teams[score.indexOf(Math.max(...score))]+' wins!'
+ const bonus=room.mode!=='teams'?'':`<p>${teams[1-team]} chose ${room.prediction} · ${points===4?'Perfect hit, no bonus':room.bonus?'+1 bonus':'No bonus'}</p>`
  controls=`<h2>${coop?'Together':teams[team]} +${points}</h2>${bonus}`+(round===room.rounds?'<h2>'+winner+'</h2>'+(host?btn('Back to lobby','reset'):'Waiting for the host'):btn('Next round','next'))
  }
  return `<div class="prompt"><div class="pack">${packs[pack]} · Side ${side?'B':'A'}</div>${card}${['guess','predict','result'].includes(phase)?'<h3>'+esc(clue||'Listen for the spoken clue')+'</h3>':''}</div><div class="dialSpace">${wheel}</div><div class="turnControls">${controls}</div>`

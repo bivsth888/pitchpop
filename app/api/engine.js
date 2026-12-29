@@ -5,23 +5,34 @@ function roomCode(){
 }
 function roles(s,key){
  const coop=s.mode==='coop'
- const team=coop?0:(s.round-1)%2
+ const team=s.mode==='solo'?s.players.findIndex(p=>p.name===s.aimName):coop?0:s.aimName!=null?s.players.find(p=>p.name===s.aimName)?.team:(s.round-1)%2
  const giver=s.players.find(p=>p.name===s.giver)
- const guesses=p=>p!==giver&&(coop||p.team===team)
+ const guesses=p=>p!==giver&&(s.aimName!=null?p.name===s.aimName:coop||p.team===team)
  const local=s.players.filter(p=>p.key===key)
  return {giver,team,coop,guesses,setter:giver?.key===key,
-  guesser:local.some(guesses),predictor:!coop&&local.some(p=>p.team!==team),
+  guesser:local.some(guesses),predictor:s.mode==='teams'&&local.some(p=>p.team!==team),
   shared:local.length>1}
 }
 function fresh(s){
  const coop=s.mode==='coop'
- const eligible=s.players.filter(p=>coop||p.team===(s.round-1)%2)
- const index=coop?s.round-1:Math.floor((s.round-1)/2)
+ const turn=s.round-1, index=coop?turn:Math.floor(turn/2)
+ const eligible=s.players.filter(p=>coop||p.team===turn%2)
+ let giver=eligible[index%eligible.length]
+ delete s.aimName
+ if(s.mode==='duel'){
+  const opponents=s.players.filter(p=>p.team!==giver.team)
+  s.aimName=opponents[index%opponents.length].name
+ }else if(s.mode==='solo'){
+  // One circuit in each direction, so every ordered pairing plays once.
+  giver=s.players[turn%3]
+  s.aimName=s.players[(turn+(turn<3?1:2))%3].name
+ }
  for(const p of s.players)delete p.pass
- Object.assign(s,{giver:eligible[index%eligible.length].name,phase:'draw',target:null,guess:0,card:null,clue:'',points:0,pack:null,side:0,bonus:0,prediction:null})
+ Object.assign(s,{giver:giver.name,phase:'draw',target:null,guess:0,card:null,clue:'',points:0,pack:null,side:0,bonus:0,prediction:null})
 }
 function lobby(s){
  Object.assign(s,{phase:'lobby',score:[0,0],round:1,mode:null,giver:null,card:null,target:null,guess:0})
+ delete s.aimName
  delete s.scale
 }
 function reveal(s,team,direction=null){
@@ -30,7 +41,7 @@ function reveal(s,team,direction=null){
  s.prediction=direction
  s.bonus=Number(!!direction&&s.points!==4&&direction===(offset<0?'left':'right'))
  s.score[team]+=s.points
- s.score[1-team]+=s.bonus
+ if(s.bonus)s.score[1-team]+=s.bonus
  s.phase='result'
 }
 // The dial runs from -90 (left) through 0 (up) to +90 (right).
@@ -77,7 +88,7 @@ export async function play(db,b){
  const host=s.players[0]===me
  if(op==='leave')s.players=s.players.filter(p=>p.key!==key)
  if(s.phase!=='lobby'){
-  if(s.players.length<2||(s.mode==='teams'&&Math.min(count(0),count(1))<2))lobby(s)
+  if((s.aimName!=null&&s.players.length!==s.matchSize)||s.players.length<2||(s.mode==='teams'&&Math.min(count(0),count(1))<2))lobby(s)
   else if(!s.players.some(p=>p.name===s.giver)&&s.phase!=='result')fresh(s)
  }
  if(['addSeat','removeSeat','switch'].includes(op)){
@@ -97,12 +108,20 @@ export async function play(db,b){
  seat.team=1-seat.team
  }
  }
+ if(s.phase==='lobby'){
+  if(s.players.length!==3)s.solo=false
+  if(s.players.length===2&&s.players[0].team===s.players[1].team)s.players[1].team=1-s.players[0].team
+  if(host&&s.players.length===3&&op==='format')s.solo=b.solo===true
+ }
  if(host&&op==='start'&&s.phase==='lobby'){
   const n=s.players.length
   if(n<2)throw 'Add at least two players.'
   if(n>=4&&Math.min(count(0),count(1))<2)throw 'Each team needs at least two players.'
-  s.mode=n<=3?'coop':'teams'
-  s.rounds=n===3?9:Math.max(count(0),count(1))===5?10:8
+  if(n===3&&!s.solo&&!Math.min(count(0),count(1)))throw 'Put one player on the other team.'
+  s.mode=s.solo?'solo':n<=3?'duel':'teams'
+  s.matchSize=n
+  if(s.solo)s.score=[0,0,0]
+  s.rounds=s.solo?6:Math.max(count(0),count(1))===5?10:8
   fresh(s)
  }
  if(host&&op==='reset')lobby(s)
@@ -157,7 +176,7 @@ export async function play(db,b){
  if(guesser&&s.phase==='guess'&&['slide','lock'].includes(op)&&Number.isInteger(b.value)&&Math.abs(b.value)<=90){
  s.guess=b.value
  if(op==='lock'){
-  if(s.mode==='coop')reveal(s,team)
+  if(s.mode!=='teams')reveal(s,team)
   else s.phase='predict'
  }
  }
@@ -168,11 +187,11 @@ export async function play(db,b){
  if(write&&!(await db.prepare('UPDATE rooms SET data=?,rev=rev+1,updated=? WHERE code=? AND rev=?').bind(JSON.stringify(s),now,code,row.rev).run()).meta.changes)continue
  const phase=visiblePhase(),revealed=phase==='result',shared=revealed||phase==='guess'||phase==='predict'
  const r=roles(s,key)
- const mode=s.mode||(s.players.length<=3?'coop':'teams')
- const players=s.players.map(({key:device,seen,pass,...p})=>({...p,local:device===key,
+ const mode=s.mode||(s.players.length===3&&s.solo?'solo':s.players.length<=3?'duel':'teams')
+ const players=s.players.map(({key:device,seen,pass,...p},i)=>({...p,team:mode==='solo'?i:p.team,local:device===key,
   ...(phase==='guess'?{canAim:s.players.some(q=>q.key===device&&r.guesses(q))}:{})}))
  return {code,id:me.id,rev:row.rev+Number(write),mixed,players,mode,rounds:s.rounds,
- giver:s.giver,activeTeam:r.team,canAim:phase==='guess'&&r.guesser,canPredict:phase==='predict'&&r.predictor,
+ giver:s.giver,aimName:s.aimName,activeTeam:r.team,canAim:phase==='guess'&&r.guesser,canPredict:phase==='predict'&&r.predictor,
  signals:s.signals.filter(m=>m.to===me.id&&now-m.time<25000),phase,round:s.round,score:s.score,
  ...(phase==='covered'?{remaining:Math.max(0,s.ready-now)}:{}),
  ...(phase!=='lobby'&&s.card!=null?{scale:decks[s.pack][s.card+s.side],pack:s.pack,side:s.side}:{}),

@@ -377,3 +377,8 @@ header button.prefs,.room>.line button.prefs,#customize .speaker{border-radius:5
  #roomNotice:not(:empty){animation:roomNoticeIn .22s ease-out}
  @keyframes roomNoticeIn{from{opacity:0;transform:translate(-50%,-12px)}}
 }
+.room[data-mode="solo"] .team:nth-child(3){background:#96edc1}
+.room[data-mode="solo"] .team h3{overflow-wrap:anywhere}
+.room[data-mode="solo"] .teamPick,.room[data-mode="duel"] .fixedTeam{display:none}
+.room .formats{display:flex;justify-content:center;gap:8px;margin:10px auto}
+.room .formats button[aria-pressed="true"]{background:#ffe16c;color:#201d32}

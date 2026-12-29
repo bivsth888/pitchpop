@@ -1,7 +1,7 @@
 import {readFileSync} from 'node:fs'
 import {runInNewContext} from 'node:vm'
 import assert from 'node:assert/strict'
-const script=readFileSync(new URL('../docs/pitchpop-v19.js',import.meta.url),'utf8')
+const script=readFileSync(new URL('../docs/pitchpop-v20.js',import.meta.url),'utf8')
 const effects=script.slice(script.indexOf('let effectsOn'),script.indexOf('game.innerHTML='))
 const machine=script.slice(script.indexOf('function machine('),script.indexOf('let angle=0'))
 const storage=new Map()
@@ -170,3 +170,16 @@ assert.equal(events(turn,turn).length,0)
 assert.match(events(turn,{...turn,phase:'waiting',round:2,giver:'Sam'})[0],/Sam gives/)
 assert.equal(events(joined,{...turn,mode:'coop'}).length,0)
 console.log('Gold marker and room notices passed')
+waiting.teams=['Coral','Sky','Mint']
+Object.assign(ui,{mode:'solo',players:[{name:'A',team:0},{name:'B',team:1},{name:'C',team:2}],giver:'A',aimName:'C',activeTeam:2,score:[2,3,4],rounds:6,round:6})
+assert.match(waiting.scoreboard(),/Mint · 4 pts/)
+assert.match(waiting.turn('result',true,label=>label),/Mint wins!/)
+ui.phase='guess'
+assert.match(waiting.roundTitle(),/A gives · C guesses/)
+assert.equal(waiting.guessNames(),'C')
+ui.mode='duel'
+ui.players[2].team=0
+ui.giver='B'
+ui.activeTeam=0
+assert.equal(waiting.guessNames(),'C')
+console.log('Solo scores and named opposing guesser passed')

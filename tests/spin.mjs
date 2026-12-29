@@ -41,22 +41,29 @@ async function setup(n){
  assert.match(code,/^[A-HJ-NP-Z2-9]{4}$/)
  for(let i=1;i<n;i++)await go(i,'join')
 }
-for(let n=2;n<=10;n++){
+for(const size of [2,3,-3,4,5,6,7,8,9,10]){
+ const n=Math.abs(size),solo=size<0
  await setup(n)
  const ids=Array.from({length:n},(_,i)=>i)
- const coop=n<=3,rounds=n===3?9:n>=9?10:8
+ const small=n<=3,rounds=solo?6:n>=9?10:8
+ if(solo){
+  assert.equal((await go(1,'format','lobby',{solo:true})).mode,'duel')
+  assert.equal((await go(0,'format','lobby',{solo:true})).mode,'solo')
+ }
  const start=await go(0,'start')
- assert.equal(start.mode,coop?'coop':'teams')
+ assert.equal(start.mode,solo?'solo':small?'duel':'teams')
  assert.equal(start.rounds,rounds)
- const scores=[0,0],givers=new Set()
+ const scores=solo?[0,0,0]:[0,0],givers=new Set()
  for(round=1;round<=rounds;round++){
-  const t=coop?0:(round-1)%2
-  const active=ids.filter(i=>coop||i%2===t)
-  const giver=active[(coop?round-1:Math.floor((round-1)/2))%active.length]
-  const aim=active.find(i=>i!==giver),other=1-t
+  const t=solo?[1,2,0,2,0,1][round-1]:small?round%2:(round-1)%2
+  const active=ids.filter(i=>i%2===t)
+  const giver=solo?(round-1)%3:small?(n===2?(round-1)%2:[0,1,2,1][(round-1)%4]):active[Math.floor((round-1)/2)%active.length]
+  const aim=solo?t:small?(n===2?t:[1,0,1,2][(round-1)%4]):active.find(i=>i!==giver),other=1-t
   const initial=await go(giver)
   assert.equal(initial.giver,'p'+giver)
   assert.equal(initial.phase,'draw')
+  assert.equal(initial.activeTeam,t)
+  if(small)assert.equal(initial.aimName,'p'+aim)
   givers.add(giver)
   assert.equal((await go(aim,'draw','draw',{pack:0})).phase,'waiting')
   await assert.rejects(go(giver,'draw','draw',{pack:9}),/Select/)
@@ -82,21 +89,21 @@ for(let n=2;n<=10;n++){
    const h=await go(i)
    assert.equal(h.clue,'Ocean')
    assert.equal(h.marker,i===giver?peek.target:undefined)
-   assert.equal(h.canAim,i!==giver&&active.includes(i))
+   assert.equal(h.canAim,small?i===aim:i!==giver&&active.includes(i))
    assert.equal(h.target,undefined)
    if(!h.canAim)assert.equal((await go(i,'lock','guess',{value:10})).phase,'guess')
   }
   for(const value of [-90,15,90]){
    await go(aim,'slide','guess',{value})
    assert.equal((await go(giver)).guess,value)
-   if(!coop)assert.equal((await go(other)).guess,value)
+   if(!small)assert.equal((await go(other)).guess,value)
   }
   for(const value of [-91,91])assert.equal((await go(aim,'lock','guess',{value})).phase,'guess')
   const delta=[3,-10,18,-35][(round-1)%4],value=peek.target+delta
   let result=await go(aim,'lock','guess',{value})
   const points=award(Math.abs(delta))
   let bonus=0
-  if(!coop){
+  if(!small){
    assert.equal(result.phase,'predict')
    assert.deepEqual(result.score,scores)
    for(const i of ids){
@@ -115,7 +122,7 @@ for(let n=2;n<=10;n++){
    assert.equal(result.prediction,direction)
    assert.deepEqual((await go(other,'predict','predict',{direction})).score,result.score)
   }
-  scores[t]+=points;scores[1-t]+=bonus
+  scores[t]+=points;if(bonus)scores[1-t]+=bonus
   assert.equal(result.phase,'result')
   assert.equal(result.marker,undefined)
   assert.equal(result.points,points)
@@ -135,7 +142,7 @@ await assert.rejects(go(0,'start'),/at least two/)
 await setup(1)
 const add=(name,team)=>go(0,'addSeat','lobby',{name,team})
 await add('Alex',0)
-await add('Lee',1)
+await add('Lee',0)
 await go(1,'join')
 assert.equal((await go(0,'start')).phase,'handoff')
 assert.equal((await go(0,'draw','draw',{pack:0})).scale,undefined)
@@ -160,7 +167,7 @@ await go(0,'lock','guess',{value:80})
 assert.deepEqual((await go(1,'predict','predict',{direction:'right'})).score,[3,1])
 await go(0,'next','result')
 round++
-assert.equal((await go(0)).giver,'Lee')
+assert.equal((await go(0)).giver,'Alex')
 await go(0,'leave')
 const remaining=await go(1)
 assert.equal(remaining.phase,'lobby')
@@ -178,9 +185,9 @@ await go(0,'open','covered')
 assert.equal((await go(0,'close','peek')).marker,undefined)
 assert.equal((await go(0,'share','clue',{clue:''})).phase,'pass')
 await go(0,'ready','pass')
-assert.deepEqual((await go(0,'lock','guess',{value:10})).score,[4,0])
+assert.deepEqual((await go(0,'lock','guess',{value:10})).score,[0,4])
 assert.equal((await go(0,'next','result')).giver,'Jo')
-console.log('Single-device co-op and spoken clue passed')
+console.log('Single-device duel and spoken clue passed')
 const oldCode=code
 const originalRandom=crypto.getRandomValues
 const indices=Array.from(code,c=>'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'.indexOf(c))
