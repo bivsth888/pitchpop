@@ -195,8 +195,6 @@ export async function play(db,b){
  signals:s.signals.filter(m=>m.to===me.id&&now-m.time<25000),phase,round:s.round,score:s.score,
  ...(phase==='covered'?{remaining:Math.max(0,s.ready-now)}:{}),
  ...(phase!=='lobby'&&s.card!=null?{scale:decks[s.pack][s.card+s.side],pack:s.pack,side:s.side}:{}),
- // A shared screen can change hands at any point after the lid closes.
- ...(r.setter&&!r.shared&&['clue','guess','predict'].includes(phase)?{marker:upperTarget(s.target)}:{}),
  ...(phase==='peek'||revealed?{target:upperTarget(s.target)}:{}),...(shared?{clue:s.clue}:{}),
  ...(revealed?{points:s.points,bonus:s.bonus,prediction:s.prediction}:{}),...(shared?{guess:s.guess}:{})}
  }

@@ -83,12 +83,13 @@ for(const size of [2,3,-3,4,5,6,7,8,9,10]){
    assert.equal(h.scale,flip.scale)
    for(const k of ['target','guess','remaining','points','clue','marker'])assert(!(k in h))
   }
-  assert.equal((await go(giver,'close','peek')).marker,peek.target)
+  const closed=await go(giver,'close','peek')
+  assert(!('marker' in closed || 'target' in closed))
   await go(giver,'share','clue',{clue:'Ocean'})
   for(const i of ids){
    const h=await go(i)
    assert.equal(h.clue,'Ocean')
-   assert.equal(h.marker,i===giver?peek.target:undefined)
+   assert(!('marker' in h || 'target' in h))
    assert.equal(h.canAim,small?i===aim:i!==giver&&active.includes(i))
    assert.equal(h.target,undefined)
    if(!h.canAim)assert.equal((await go(i,'lock','guess',{value:10})).phase,'guess')
@@ -110,7 +111,7 @@ for(const size of [2,3,-3,4,5,6,7,8,9,10]){
     const h=await go(i)
     assert.equal(h.canPredict,i%2!==t)
     assert.equal(h.guess,value)
-    assert.equal(h.marker,i===giver?peek.target:undefined)
+    assert(!('marker' in h || 'target' in h))
     for(const k of ['points','target','bonus','prediction'])assert(!(k in h))
    }
    assert.equal((await go(aim,'slide','guess',{value:0})).guess,value)
@@ -202,4 +203,4 @@ assert.equal((await go(0)).round,2)
 d.prepare('UPDATE rooms SET code=? WHERE code=?').run('ABC234',oldCode)
 code='abc234'
 assert.equal((await go(0)).code,'ABC234')
-console.log('Private marker, four-character codes, collision retries and existing links passed')
+console.log('Hidden target, four-character codes, collision retries and existing links passed')

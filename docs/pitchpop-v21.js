@@ -261,7 +261,7 @@ document.addEventListener('click',event=>{
 },true)
 
 document.documentElement.dataset.skin=skin
-game.innerHTML=`${settingsPanel()}<header><div class="logo"><span class="mark"><i></i><i></i><i></i></span>Pitchpop</div>${speaker()}${settingsButton()}<button aria-label="How to play" data-cue="help" onclick="$('rules').showModal()">${icon('help')} How to play</button></header><section id="view"></section><dialog id="rules"><h2>How to play</h2><p><b>2 players</b> · Take turns giving clues to your opponent. Only the guesser scores.</p><p><b>3 players</b> · In 2 vs 1, clues always cross teams. The pair take turns giving and guessing. In 1 vs 1 vs 1, each player gives a clue to each opponent once. The third player watches.</p><p><b>4–10 players</b> · Make two teams with at least two players each. Coral and Sky alternate turns. Each team rotates its clue giver.</p><p><b>Give a clue</b> · Everyone sees the card. Only the named player spins and peeks at the 4. On a shared screen, everyone else turns away. Close the lid and give an example by voice or text. On a solo device the clue giver keeps a private gold 4 until reveal.</p><p><b>Guess</b> · The clue giver stays quiet while the named guesser or guessing team locks the needle. Everyone sees it move live.</p><p><b>Predict</b> · With 4–10 players the opponents choose left or right of the locked needle. A correct prediction earns 1 point unless the guess scored 4.</p><p><b>Reveal</b> · Score 4, 3, 2 or 0. The highest score wins.</p><button data-cue="dismiss" class="primary" onclick="$('rules').close()">Got it</button></dialog><dialog id="drawn" aria-label="Drawn card"></dialog><div id="roomNotice" role="status" aria-live="polite" aria-atomic="true"></div><div id="toast" role="status"></div>`
+game.innerHTML=`${settingsPanel()}<header><div class="logo"><span class="mark"><i></i><i></i><i></i></span>Pitchpop</div>${speaker()}${settingsButton()}<button aria-label="How to play" data-cue="help" onclick="$('rules').showModal()">${icon('help')} How to play</button></header><section id="view"></section><dialog id="rules"><h2>How to play</h2><p><b>2 players</b> · Take turns giving clues to your opponent. Only the guesser scores.</p><p><b>3 players</b> · In 2 vs 1, clues always cross teams. The pair take turns giving and guessing. In 1 vs 1 vs 1, each player gives a clue to each opponent once. The third player watches.</p><p><b>4–10 players</b> · Make two teams with at least two players each. Coral and Sky alternate turns. Each team rotates its clue giver.</p><p><b>Give a clue</b> · Everyone sees the card. Only the named player spins and peeks at the 4. On a shared screen, everyone else turns away. Close the lid and give an example by voice or text. Once the lid closes, the target stays hidden from everyone until the reveal.</p><p><b>Guess</b> · The clue giver stays quiet while the named guesser or guessing team locks the needle. Everyone sees it move live.</p><p><b>Predict</b> · With 4–10 players the opponents choose left or right of the locked needle. A correct prediction earns 1 point unless the guess scored 4.</p><p><b>Reveal</b> · Score 4, 3, 2 or 0. The highest score wins.</p><button data-cue="dismiss" class="primary" onclick="$('rules').close()">Got it</button></dialog><dialog id="drawn" aria-label="Drawn card"></dialog><div id="roomNotice" role="status" aria-live="polite" aria-atomic="true"></div><div id="toast" role="status"></div>`
 let room,key=sessionStorage.pitchKey||=crypto.randomUUID(),code=sessionStorage.pitchRoom||'',invite=location.hash.slice(1).toUpperCase(),timer,drag=false,slide
 const view=$('view'),teams=['Coral','Sky','Mint'],esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
 function toast(s){$('toast').textContent=s;clearTimeout(timer);timer=setTimeout(()=>$('toast').textContent='',4000)}
@@ -464,7 +464,7 @@ function render(){
  }
 }
 const packs=['Everyday','Wild ideas']
-function machine(phase,target,guess,move,marker){
+function machine(phase,target,guess,move){
  const open=target!=null
  function label(v,center){
  if(v!==4)return '<text y="-124" font-size="17" fill="#192638">'+v+'</text>'
@@ -516,10 +516,6 @@ function machine(phase,target,guess,move,marker){
  </g>
  ${ring(36,'#10213688')+ring(32,'url(#chrome)','#253044',2)+ring(27,'#ab292f')+ring(24,'url(#button)','#ffbe95',1)}
  <rect x="-3" y="-21" width="6" height="16" rx="3" fill="white"/></g>
- ${Number.isInteger(marker)&&!open&&!move&&['clue','guess','predict'].includes(phase)?rot(marker,`<g class="privateTarget" pointer-events="none" aria-label="Your private target">
- <path d="M-7 -161L0 -151L7 -161" fill="#ffda54" stroke="#211c34" stroke-width="2"/>
- <circle cy="-172" r="14" fill="#ffda54" stroke="#211c34" stroke-width="2.5"/>
- <text y="-166" font-size="18" fill="#211c34">4</text></g>`):''}
  ${[-1,1].map(n=>'<g transform="translate('+n*175+' 17)">'+ring(7,'url(#chrome)','#38655f')+'<path d="M-3 0H3M0 -3V3" stroke="#465564" stroke-width="2"/></g>').join('')}
  </g>
  ${move?'<rect id="touch" role="slider" tabindex="0" aria-label="Aim dial" aria-valuemin="-90" aria-valuemax="90" aria-valuenow="'+guess+'" width="440" height="210" fill="transparent" onpointerdown="aim(event)" onpointermove="if(this.hasPointerCapture(event.pointerId))aim(event)" onlostpointercapture="commitAim()" onkeydown="keyAim(event)"/>':''}
@@ -607,13 +603,13 @@ function turn(phase,host,btn){
  const playing=phase==='guess'&&room.canAim
  angle=guess??0
  const card=`<div class="pair"><b>${scale.split('|')[0]}</b><span>↔</span><b>${scale.split('|')[1]}</b></div>`
- const wheel=machine(phase,target,guess,playing,room.marker)
+ const wheel=machine(phase,target,guess,playing)
  let controls=''
  if(phase==='spin')controls=`<button data-cue="view" onclick="showCard()">View card</button> <button data-cue="flip" onclick="act('flip')">Flip card ↻</button><br>${btn('Spin wheel','spin')}`
  if(phase==='covered')controls='<button data-cue="open" id="lift" class="primary" disabled onclick="act(\'open\')">Spinning…</button>'
  if(phase==='covered'&&room.mixed)controls='<p class="privacy"><b>'+besideGiver()+'</b>, keep facing away while the lid is open.</p>'+controls
- if(phase==='peek')controls='<p>Remember where the 4 landed.</p>'+btn('Close lid','close')
- if(phase==='clue')controls=`<label for="hint">${room.marker!=null?'Only you see the gold 4. Give a clue.':'Give an example that fits the hidden 4'}</label><input id="hint" maxlength="90" placeholder="${room.players.every(p=>p.local)?'Type a clue or say it aloud':'Type a clue or say it on mic'}" value="${esc($('hint')?.value||'')}"><button data-cue="share" class="primary" onclick="act('share',{clue:$('hint').value})">Let them guess →</button>`
+ if(phase==='peek')controls='<p>Think of your clue before closing the lid.</p>'+btn('Close lid','close')
+ if(phase==='clue')controls=`<label for="hint">Give an example that fits the hidden 4</label><input id="hint" maxlength="90" placeholder="${room.players.every(p=>p.local)?'Type a clue or say it aloud':'Type a clue or say it on mic'}" value="${esc($('hint')?.value||'')}"><button data-cue="share" class="primary" onclick="act('share',{clue:$('hint').value})">Let them guess →</button>`
  if(phase==='guess')controls=playing?`<p>${room.mixed?guessNames()+', aim the dial.':'Drag the needle to your guess.'}</p><button data-cue="lock" class="primary" onclick="act('lock',{value:angle})">Lock guess</button>`:`<p>Live dial · Guessing now — ${guessNames()}</p>`
  if(phase==='predict'){
  const other=teams[1-room.activeTeam]
