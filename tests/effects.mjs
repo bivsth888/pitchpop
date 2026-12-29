@@ -1,7 +1,7 @@
 import {readFileSync} from 'node:fs'
 import {runInNewContext} from 'node:vm'
 import assert from 'node:assert/strict'
-const script=readFileSync(new URL('../docs/pitchpop-v17.js',import.meta.url),'utf8')
+const script=readFileSync(new URL('../docs/pitchpop-v18.js',import.meta.url),'utf8')
 const effects=script.slice(script.indexOf('let effectsOn'),script.indexOf('game.innerHTML='))
 const machine=script.slice(script.indexOf('function machine('),script.indexOf('let angle=0'))
 const storage=new Map()
@@ -128,3 +128,24 @@ for(const side of [0,1]){
  assert(!/<svg|<button|id="pointer"|id="touch"/.test(html))
 }
 console.log('Waiting team sees the current card without wheel or controls')
+const roleView=script.slice(script.indexOf('function besideGiver('),script.indexOf('function render('))
+Object.assign(waiting,{teams:['Coral','Sky'],machine:b.ctx.machine})
+runInNewContext(roleView,waiting)
+const ui=waiting.room={players:[{name:'Alex',team:0},{name:'Jo',team:0},{name:'Sam',team:1},{name:'Kim',team:1}],mode:'teams',activeTeam:0,giver:'Alex',round:1,rounds:8,phase:'guess',scale:'Wet|Dry',pack:0,guess:20,clue:'Ice',score:[0,0]}
+assert.match(waiting.roundTitle(),/Coral/)
+assert(!waiting.turn('guess').includes('id="touch"'))
+ui.canAim=true
+assert(waiting.turn('guess').includes('id="touch"'))
+ui.phase='predict'
+assert(!waiting.turn('predict').includes('predictions'))
+ui.canPredict=true
+const prediction=waiting.turn('predict')
+assert(prediction.includes('← Left')&&prediction.includes('Right →'))
+assert(!prediction.includes('id="touch"')&&!prediction.includes('A154 154'))
+Object.assign(ui,{phase:'result',prediction:'left',bonus:1,points:2,target:0,score:[2,1]})
+const result=waiting.turn('result',true,label=>label)
+assert(result.includes('Coral +2')&&result.includes('Sky chose left · +1 bonus'))
+Object.assign(ui,{mode:'coop',round:8,score:[21,0]})
+assert.match(waiting.turn('result',true,label=>label),/Together · 21 \/ 32/)
+assert(!waiting.scoreboard().includes('Sky'))
+console.log('Role-specific controls, bonus result and shared score passed')

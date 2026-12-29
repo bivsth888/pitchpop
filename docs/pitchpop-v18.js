@@ -261,14 +261,14 @@ document.addEventListener('click',event=>{
 },true)
 
 document.documentElement.dataset.skin=skin
-game.innerHTML=`${settingsPanel()}<header><div class="logo"><span class="mark"><i></i><i></i><i></i></span>Pitchpop</div>${speaker()}${settingsButton()}<button aria-label="How to play" data-cue="help" onclick="$('rules').showModal()">${icon('help')} How to play</button></header><section id="view"></section><dialog id="rules"><h2>How to play</h2><p>1. Share the room code and split into two teams of up to five. Add people sharing your screen in the lobby. If both teams use the device, follow the turn-away prompts. Each device shares one mic.</p><p>2. Pick a deck and choose a side. Both teams see the card as soon as it’s drawn. Only the clue team sees the target during setup. Spin the wheel, lift the lid and remember the 4. There is one target. If it lands near an edge, the outer bands can fall below the line.</p><p>3. Close the lid. Give an example by voice or text. On a scale from Freezing to Scorching, “fresh coffee” could suggest the hot end. Both teams hear your mic.</p><p>4. Both teams see the needle move live. Only the guessing team can move it and lock in. Score 4 in the center, 3 or 2 in the outer bands and 0 outside. Switch roles each round. Highest total after eight rounds wins.</p><button data-cue="dismiss" class="primary" onclick="$('rules').close()">Got it</button></dialog><dialog id="drawn" aria-label="Drawn card"></dialog><div id="toast" role="status"></div>`
+game.innerHTML=`${settingsPanel()}<header><div class="logo"><span class="mark"><i></i><i></i><i></i></span>Pitchpop</div>${speaker()}${settingsButton()}<button aria-label="How to play" data-cue="help" onclick="$('rules').showModal()">${icon('help')} How to play</button></header><section id="view"></section><dialog id="rules"><h2>How to play</h2><p><b>2–3 players</b> · Play together for a shared score. Take turns giving clues. Everyone else guesses.</p><p><b>4–10 players</b> · Make two teams with at least two players each. Coral and Sky alternate turns. Each team rotates its clue giver.</p><p><b>Give a clue</b> · Everyone sees the card. Only the named player spins and peeks at the 4. On a shared screen, everyone else turns away. Close the lid and give an example by voice or text.</p><p><b>Guess</b> · The clue giver stays quiet while their teammates discuss and lock the needle. Everyone sees it move live.</p><p><b>Predict</b> · In team mode the opponents choose left or right of the locked needle. A correct prediction earns 1 point unless the guess scored 4.</p><p><b>Reveal</b> · Score 4, 3, 2 or 0. The higher team total wins. In co-op, aim for the highest shared score.</p><button data-cue="dismiss" class="primary" onclick="$('rules').close()">Got it</button></dialog><dialog id="drawn" aria-label="Drawn card"></dialog><div id="toast" role="status"></div>`
 let room,key=sessionStorage.pitchKey||=crypto.randomUUID(),code=sessionStorage.pitchRoom||'',invite=location.hash.slice(1).toUpperCase(),timer,drag=false,slide
 const view=$('view'),teams=['Coral','Sky'],esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
 function toast(s){$('toast').textContent=s;clearTimeout(timer);timer=setTimeout(()=>$('toast').textContent='',4000)}
 function home(join=false){
 let name=$('nick')?.value||localStorage.pitchName||''
 view.className='home'
-view.innerHTML=`<h1>Pitchpop</h1><p class="tag">Two teams. One hidden target.</p><div class="stage">${mascot(false)+mascot(true)}<form class="panel" id="enter"><div class="tabs"><button data-cue="create" type="button" class="${join?'':'on'}" onclick="home()">${icon('plus')} Create room</button><button data-cue="join" type="button" class="${join?'on':''}" onclick="home(true)">${icon('join')} Join room</button></div><label for="nick">Your nickname</label><div class="field"><input required id="nick" maxlength="18" placeholder="Enter a nickname" value="${esc(name)}"><button data-cue="dice" type="button" aria-label="Random nickname" onclick="randomName()">${icon('dice')}</button></div>${join?'<label for="code">Room code</label><input required id="code" maxlength="6" minlength="6" placeholder="6-letter code" style="text-transform:uppercase" value="'+esc(invite)+'">':''}<button class="primary" id="go">${join?'Join':'Create'} room ${icon('arrow')}</button></form></div><footer><span>${icon('users')} 2–10 players</span>•<span>${icon('mic')} Voice chat</span></footer>`
+view.innerHTML=`<h1>Pitchpop</h1><p class="tag">One hidden target. Guess together.</p><div class="stage">${mascot(false)+mascot(true)}<form class="panel" id="enter"><div class="tabs"><button data-cue="create" type="button" class="${join?'':'on'}" onclick="home()">${icon('plus')} Create room</button><button data-cue="join" type="button" class="${join?'on':''}" onclick="home(true)">${icon('join')} Join room</button></div><label for="nick">Your nickname</label><div class="field"><input required id="nick" maxlength="18" placeholder="Enter a nickname" value="${esc(name)}"><button data-cue="dice" type="button" aria-label="Random nickname" onclick="randomName()">${icon('dice')}</button></div>${join?'<label for="code">Room code</label><input required id="code" maxlength="6" minlength="6" placeholder="6-letter code" style="text-transform:uppercase" value="'+esc(invite)+'">':''}<button class="primary" id="go">${join?'Join':'Create'} room ${icon('arrow')}</button></form></div><footer><span>${icon('users')} 2–10 players</span>•<span>${icon('mic')} Voice chat</span></footer>`
 $('enter').onsubmit=async e=>{e.preventDefault();$('go').disabled=true;code=$('code')?.value.trim().toUpperCase()||'';localStorage.pitchName=$('nick').value.trim();await act(join?'join':'create',{name:localStorage.pitchName});if($('go'))$('go').disabled=false}
 }
 function randomName(){const pick=s=>s.split(' ')[Math.floor(Math.random()*8)];$('nick').value=pick('Disco Cosmic Turbo Sunny Lucky Fuzzy Neon Spicy')+' '+pick('Kiwi Panda Bean Pickle Taco Moose Mango Gecko')}
@@ -319,7 +319,7 @@ async function act(op,extra={}){
  if(r.phase!=='spin'&&r.phase!=='draw')closeCard()
  if(r.phase==='lobby'&&roomPrompt.dataset.action==='reset')roomPrompt.close()
  render()
- if(newResult(previous,r))showScore(r.round%2,r.points)
+ if(newResult(previous,r))showScore(r.activeTeam,r.points)
  if(r.phase==='spin'&&(previous!=='spin'||drawn.open||op==='flip'||op==='draw'))showCard()
  last=sig
  }
@@ -372,7 +372,7 @@ async function copyRoom(){try{await navigator.clipboard.writeText(location.origi
 function seatLobby(ready,host,btn){
  const local=room.players.filter(p=>p.local)
  const count=t=>room.players.filter(p=>p.team===t).length
- const initial=$('seatTeam')?.value??String(count(0)<=count(1)?0:1)
+ const initial=(room.mode==='teams'&&$('seatTeam')?.value)||String(count(0)<=count(1)?0:1)
  return `<h2>Players on this device</h2>
  <p>Sharing a screen? Add each person here. Remote players join with the room code.</p>
  <div class="seats">${local.map(p=>`<div class="seat">
@@ -383,34 +383,50 @@ function seatLobby(ready,host,btn){
  <input required id="seatName" aria-label="New player nickname" placeholder="Nickname" maxlength="18" value="${esc($('seatName')?.value||'')}">
  <select id="seatTeam" aria-label="New player team">${teams.map((t,i)=>`<option value="${i}" ${count(i)>=5?'disabled':String(i)===initial||count(1-i)>=5?'selected':''}>${t}${count(i)>=5?' (full)':''}</option>`).join('')}</select>
  <button data-cue="add">+ Add player</button></form>`:'<p>Room full</p>'}
- <p class="note">${room.mixed?'Both teams share this screen. We’ll tell you who should turn away.':'Tap a team name above to switch sides.'}</p>
- ${host&&ready?btn('Start game','start'):ready?'<p>Waiting for the host to start…</p>':'<p>Put at least one player on each team to start.</p>'}`
+ <p class="note">${room.mode==='coop'?'2–3 players · Co-op with one shared score. Teams apply from 4 players.':'Team play · Tap a team name to switch. Each team needs 2–5 players.'}</p>
+ ${host&&ready?btn('Start game','start'):ready?'<p>Waiting for the host to start…</p>':room.players.length<2?'<p>Add a player or share your invite.</p>':'<p>Move players so each team has at least two.</p>'}`
 }
-function localNames(team){
- return room.players.filter(p=>p.local&&p.team===team).map(p=>esc(p.name)).join(', ')
+function besideGiver(){
+ return room.players.filter(p=>p.local&&p.name!==room.giver).map(p=>esc(p.name)).join(', ')
+}
+function guessNames(){
+ return room.players.filter(p=>p.name!==room.giver&&(room.mode==='coop'||p.team===room.activeTeam)).map(p=>esc(p.name)).join(', ')
 }
 function handoff(phase,btn){
- const clue=(room.round-1)%2,guess=1-clue
- if(phase==='pass')return `<h2>Pass to Team ${teams[guess]}</h2><p>The lid is closed. Everyone can look again.</p><p><b>${localNames(guess)}</b>, take the device to aim the dial.</p>${btn('Ready to guess','ready')}`
- return `<h2>Team ${teams[guess]}, turn away</h2>
- <p class="privacy"><b>${localNames(guess)}</b>, face away until the clue is shared.</p>
- <p>Hand the device to <b>${localNames(clue)}</b> on Team ${teams[clue]}.</p>
- ${btn(phase==='shield'?'They’re facing away · Show target':'They’re facing away · Continue','ready')}`
+ if(phase==='pass')return `<h2>Time to guess</h2><p>The lid is closed. Everyone can look again.</p><p>Pass the dial to <b>${room.players.filter(p=>p.local&&p.name!==room.giver&&(room.mode==='coop'||p.team===room.activeTeam)).map(p=>esc(p.name)).join(', ')}</b>.</p>${btn('Ready to guess','ready')}`
+ return `<h2>Pass to ${esc(room.giver)}</h2>
+ <p class="privacy"><b>${besideGiver()}</b>, please turn away until the lid is closed.</p>
+ ${btn(phase==='shield'?'Everyone’s facing away · Show target':'Everyone’s facing away · Continue','ready')}`
 }
-
+function roundTitle(){
+ const {phase,round,rounds,giver,activeTeam,mode}=room
+ const side=mode==='coop'?'':teams[activeTeam]+' · '
+ const text=phase==='result'?'Reveal':phase==='predict'?teams[1-activeTeam]+' predicts':
+ ['pass','guess'].includes(phase)?side+'Guessing':side+esc(giver)+' gives the clue'
+ return 'Round '+round+'/'+rounds+' · '+text
+}
+function scoreboard(){
+ const {phase,mode,score,players}=room
+ const lobby=phase==='lobby',coop=mode==='coop'
+ return (coop?['Together']:teams).map((t,i)=>{
+ const list=players.filter(p=>coop||p.team===i)
+ return `<div class="panel team"><h3>${t} · ${lobby?(coop?list.length+(list.length===1?' player':' players'):list.length+'/5'):score[i]+' pts'}</h3><div class="names">${list.map(p=>'<p>'+esc(p.name)+(p.local?' (here)':'')+(p===players[0]?' ★':'')+(p.mic?' 🎙':'')+(!lobby&&p.name===room.giver?' · Clue':'')+'</p>').join('')||'Open seats'}</div></div>`
+ }).join('')
+}
 function render(){
- const {players,id,phase,score,round,card,scale,target,guess,points}=room,me=players.find(p=>p.id===id),host=players[0].id===id,team=(round-1)%2,active=team===me.team,ready=players.some(p=>p.team!==me.team)
+ const {players,id,phase}=room,host=players[0].id===id,ready=players.length>=2&&(room.mode==='coop'||[0,1].every(t=>players.filter(p=>p.team===t).length>=2))
  const btn=(label,op)=>`<button data-cue="${op}" class="primary" onclick="act('${op}')">${label} ${icon('arrow')}</button>`
  let board=''
  const typing=document.activeElement?.id==='seatName'
  if(phase==='lobby')board=seatLobby(ready,host,btn)
  else if(['handoff','shield','pass'].includes(phase))board=cardPrompt(room)+handoff(phase,btn)
- else board=turn(phase,active,host,btn)
+ else board=turn(phase,host,btn)
  const editing=document.activeElement===$('hint')&&!!$('hint')
  const cursor=$('hint')?.selectionStart
  view.className='room '+(phase==='lobby'?'lobby':'playing')
  view.dataset.phase=phase
- view.innerHTML=`<div class="line"><h3>Room ${code}</h3><button data-cue="copy" class="invite" onclick="copyRoom()">Copy link</button>${speaker()}${settingsButton()}<button data-cue="help" class="help" aria-label="How to play" onclick="$('rules').showModal()">${icon('help')}</button></div><div class="row">${teams.map((t,i)=>{const list=players.filter(p=>p.team===i);return `<div class="panel team"><h3>${t} · ${phase==='lobby'?list.length+'/5':score[i]+' pts'}</h3><div class="names">${list.map(p=>'<p>'+esc(p.name)+(p.local?' (here)':'')+(p===players[0]?' ★':'')+(p.mic?' 🎙':'')+'</p>').join('')||'Open seats'}</div></div>`}).join('')}</div><div class="panel board">${phase==='lobby'?'':`<small>Round ${round}/8 · ${['guess','pass'].includes(phase)?teams[1-team]+' guesses':phase==='result'?'Reveal':teams[team]+' gives the clue'}</small>`}${board}</div><div class="actions"><button data-cue="${track?.enabled?'mute':'mic'}" onclick="mic()" style="background:${track?.enabled?'#a6efba':'white'}">${icon('mic')} ${track?.enabled?'Mute':'Unmute'}</button><button type="button" data-room-action="leave">Leave room</button>${host&&phase!=='lobby'?'<button type="button" data-room-action="reset">End match</button>':''}</div><footer>One mic per device · Both teams can hear</footer>`
+ view.dataset.mode=room.mode
+ view.innerHTML=`<div class="line"><h3>Room ${code}</h3><button data-cue="copy" class="invite" onclick="copyRoom()">Copy link</button>${speaker()}${settingsButton()}<button data-cue="help" class="help" aria-label="How to play" onclick="$('rules').showModal()">${icon('help')}</button></div><div class="row">${scoreboard()}</div><div class="panel board">${phase==='lobby'?'':'<small>'+roundTitle()+'</small>'}${board}</div><div class="actions"><button data-cue="${track?.enabled?'mute':'mic'}" onclick="mic()" style="background:${track?.enabled?'#a6efba':'white'}">${icon('mic')} ${track?.enabled?'Mute':'Unmute'}</button><button type="button" data-room-action="leave">Leave room</button>${host&&phase!=='lobby'?'<button type="button" data-room-action="reset">End match</button>':''}</div><footer>One mic per device · Everyone can hear</footer>`
  if(typing&&$('seatName'))$('seatName').focus({preventScroll:true})
  if(editing&&$('hint')){$('hint').focus();$('hint').setSelectionRange(cursor,cursor)}
  if($('lift')){
@@ -549,28 +565,37 @@ function cardPrompt({scale,pack,side}){
  const [left,right]=scale.split('|')
  return `<div class="prompt"><div class="pack">${packs[pack]} · Side ${side?'B':'A'}</div><div class="pair"><b>${esc(left)}</b><span>↔</span><b>${esc(right)}</b></div></div>`
 }
-function turn(phase,active,host,btn){
+function turn(phase,host,btn){
  const {pack,side,scale,target,guess,clue,points,round,score}=room
  if(phase==='waiting')return scale
   ? `<div aria-live="polite">${cardPrompt(room)}</div><p>Listen for the clue. The dial will appear when it’s time to guess.</p>`
   : '<div class="deck">?</div><h2>Choosing a card</h2><p>The card will appear here when it’s drawn.</p>'
  if(phase==='draw')return `<h2>Pick a deck</h2><div class="stacks">${packs.map((p,i)=>`<button data-cue="${i?'wild':'draw'}" type="button" onclick="drawCard(${i})"><span>${i?'✦':'☀'}</span>${p}<small>Draw card</small></button>`).join('')}</div><p>300 double-sided cards per deck</p>`
- const playing=phase==='guess'&&(room.mixed||!active)
+ const playing=phase==='guess'&&room.canAim
  angle=guess??0
  const card=`<div class="pair"><b>${scale.split('|')[0]}</b><span>↔</span><b>${scale.split('|')[1]}</b></div>`
  const wheel=machine(phase,target,guess,playing)
  let controls=''
  if(phase==='spin')controls=`<button data-cue="view" onclick="showCard()">View card</button> <button data-cue="flip" onclick="act('flip')">Flip card ↻</button><br>${btn('Spin wheel','spin')}`
  if(phase==='covered')controls='<button data-cue="open" id="lift" class="primary" disabled onclick="act(\'open\')">Spinning…</button>'
- if(phase==='covered'&&room.mixed)controls='<p class="privacy"><b>'+localNames(round%2)+'</b>, keep facing away while the lid is open.</p>'+controls
+ if(phase==='covered'&&room.mixed)controls='<p class="privacy"><b>'+besideGiver()+'</b>, keep facing away while the lid is open.</p>'+controls
  if(phase==='peek')controls='<p>Remember where the 4 landed.</p>'+btn('Close lid','close')
- if(phase==='clue')controls=`<label for="hint">Give an example that fits the hidden 4</label><input id="hint" maxlength="90" placeholder="Type a clue or say it on mic" value="${esc($('hint')?.value||'')}"><button data-cue="share" class="primary" onclick="act('share',{clue:$('hint').value})">Let them guess →</button>`
- if(phase==='guess')controls=playing?`<p>Drag the needle toward your team’s guess.</p><button data-cue="lock" class="primary" onclick="act('lock',{value:angle})">Lock guess</button>`:'<p>Live dial · Watch the other team aim.</p>'
- if(phase==='result'){
- const winner=score[0]===score[1]?'It’s a tie!':teams[Number(score[1]>score[0])]+' wins!'
- controls=`<h2>${teams[round%2]} +${points}</h2>`+(round===8?'<h2>'+winner+'</h2>'+(host?btn('Back to lobby','reset'):'Waiting for the host'):btn('Next round','next'))
+ if(phase==='clue')controls=`<label for="hint">Give an example that fits the hidden 4</label><input id="hint" maxlength="90" placeholder="${room.players.every(p=>p.local)?'Type a clue or say it aloud':'Type a clue or say it on mic'}" value="${esc($('hint')?.value||'')}"><button data-cue="share" class="primary" onclick="act('share',{clue:$('hint').value})">Let them guess →</button>`
+ if(phase==='guess')controls=playing?`<p>${room.mixed?guessNames()+', aim the dial.':'Drag the needle to your guess.'}</p><button data-cue="lock" class="primary" onclick="act('lock',{value:angle})">Lock guess</button>`:`<p>Live dial · Guessing now — ${guessNames()}</p>`
+ if(phase==='predict'){
+ const other=teams[1-room.activeTeam]
+ const who=room.mixed?room.players.filter(p=>p.local&&p.team!==room.activeTeam).map(p=>esc(p.name)).join(', '):other
+ controls=room.canPredict?`<p><b>${who}</b>, where is the 4 relative to the locked needle?</p>
+ <div class="predictions"><button data-cue="switch" onclick="act('predict',{direction:'left'})">← Left</button><button data-cue="switch" onclick="act('predict',{direction:'right'})">Right →</button></div>`:
+ `<p>Dial locked. ${other} is choosing left or right for a bonus point.</p>`
  }
- return `<div class="prompt"><div class="pack">${packs[pack]} · Side ${side?'B':'A'}</div>${card}${phase==='guess'||phase==='result'?'<h3>'+esc(clue||'Listen for the spoken clue')+'</h3>':''}</div><div class="dialSpace">${wheel}</div><div class="turnControls">${controls}</div>`
+ if(phase==='result'){
+ const coop=room.mode==='coop',team=room.activeTeam
+ const winner=coop?'Together · '+score[0]+' / '+room.rounds*4:score[0]===score[1]?'It’s a tie!':teams[Number(score[1]>score[0])]+' wins!'
+ const bonus=coop?'':`<p>${teams[1-team]} chose ${room.prediction} · ${points===4?'Perfect hit, no bonus':room.bonus?'+1 bonus':'No bonus'}</p>`
+ controls=`<h2>${coop?'Together':teams[team]} +${points}</h2>${bonus}`+(round===room.rounds?'<h2>'+winner+'</h2>'+(host?btn('Back to lobby','reset'):'Waiting for the host'):btn('Next round','next'))
+ }
+ return `<div class="prompt"><div class="pack">${packs[pack]} · Side ${side?'B':'A'}</div>${card}${['guess','predict','result'].includes(phase)?'<h3>'+esc(clue||'Listen for the spoken clue')+'</h3>':''}</div><div class="dialSpace">${wheel}</div><div class="turnControls">${controls}</div>`
 }
 let track,peers={},seen=new Set(),chain=Promise.resolve()
 function drop(id){const p=peers[id];if(!p)return;delete peers[id];p.pc.close();p.audio.remove()}

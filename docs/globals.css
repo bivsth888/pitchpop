@@ -354,3 +354,16 @@ header button.prefs,.room>.line button.prefs,#customize .speaker{border-radius:5
 }
 .scoreBurst i.bubble{width:15px;height:15px;border-radius:50%;background:#63ecd2;box-shadow:inset 3px 3px #edfffa}
 .scoreBurst i.spark{width:22px;height:22px;border:0;border-radius:0;background:#ffbc26;clip-path:polygon(50% 0,63% 35%,100% 50%,63% 63%,50% 100%,37% 63%,0 50%,37% 35%)}
+
+.predictions{display:flex;gap:10px;justify-content:center;margin-top:9px}
+.turnControls .predictions button{flex:1;max-width:155px;min-height:42px;font-size:16px;background:#ffda73;padding:6px}
+.turnControls .predictions button+button{background:var(--blue)}
+.room[data-phase="predict"] .dialSpace{pointer-events:none}
+.room .board small,.room .turnControls p,.room .board h2{overflow-wrap:anywhere}
+.room .team:only-child{background:linear-gradient(105deg,var(--coral,#ffb2a4),var(--sky,#a5e1ff))}
+.team:only-child .names{display:flex;flex-wrap:wrap;gap:0 12px}
+@media(orientation:landscape) and (max-height:600px){
+ .turnControls .predictions{gap:3px}
+ .turnControls .predictions button{font-size:12px;min-height:36px;padding:3px}
+}
+.lobby[data-mode="coop"] :is(.teamPick,#seatTeam){display:none}
